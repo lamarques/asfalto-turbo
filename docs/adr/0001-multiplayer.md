@@ -38,3 +38,16 @@ Premissas: 20 pessoas por sala, 20 mensagens por segundo em cada sentido, estado
 
 Isso altera a decisão proposta acima (servidor Node.js) apenas no protótipo.
 Nenhum serviço será contratado ou configurado sem aprovação do mantenedor.
+
+## Opção adicional: Docker em servidor próprio, exposto pela Cloudflare
+
+Contêiner Node.js reutilizando `sim.ts`, acessível por `wss` através da Cloudflare, sem abrir portas
+de entrada (por exemplo, com Cloudflare Tunnel).
+
+- A favor: sem mensalidade nova; mantém a decisão original de servidor Node.js; sem cota diária de uma plataforma de funções.
+- Contra: disponibilidade depende da energia, da internet e da manutenção do servidor.
+- Segurança: contêiner sem privilégios e sem acesso à rede interna; limite de conexões e de mensagens;
+  validação de tudo que o cliente envia; nenhum endereço ou segredo no repositório.
+- A validar: latência a partir do Brasil, capacidade de upload e autorização de uso do servidor.
+
+Recomendação revista, se a validação passar: usar esta opção no protótipo, no lugar da recomendação anterior.
