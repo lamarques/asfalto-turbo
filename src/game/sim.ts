@@ -1,4 +1,4 @@
-import { TRACKS, type Theme, type Track } from './tracks';
+import { TRACKS, type Theme, type Track } from './tracks.ts';
 
 export const SEG = 200;
 export const LAPS = 3;
