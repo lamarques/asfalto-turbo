@@ -50,4 +50,11 @@ describe('simulação', () => {
     const pts = trackOutline(createRace().curves);
     expect(pts.every(([x, y]) => x >= 0 && x <= 1 && y >= 0 && y <= 1)).toBe(true);
   });
+  it('registra direção e freio para o desenho do carro', () => {
+    const r = createRace(0);
+    step(r, { ...idle, left: true, brake: true }, 0.01);
+    expect([r.steer, r.braking]).toEqual([-1, true]);
+    step(r, { ...idle, left: true, right: true }, 0.01);
+    expect([r.steer, r.braking]).toEqual([0, false]);
+  });
 });

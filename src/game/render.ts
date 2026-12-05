@@ -45,6 +45,17 @@ function speedLines(g: CanvasRenderingContext2D, speed: number, z: number) {
   g.stroke();
 }
 
+/** Poeira saindo das rodas quando o carro está fora da pista. */
+function dust(g: CanvasRenderingContext2D, z: number) {
+  for (let i = 0; i < 14; i++) {
+    const t = (z / 900 + i * 0.071) % 1;
+    const side = i % 2 ? 1 : -1;
+    const size = 4 + t * 10;
+    g.fillStyle = `rgba(196,160,110,${0.8 * (1 - t)})`;
+    g.fillRect(W / 2 + side * (44 + t * 40) - size / 2, H - 12 - t * 28 - ((i * 7) % 9), size, size);
+  }
+}
+
 /** Painel inferior direito: arco de rotação, velocidade e marcha. */
 function dashboard(g: CanvasRenderingContext2D, r: Race) {
   const cx = W - 52, cy = H - 48, level = rpm(r);
@@ -137,7 +148,19 @@ export function render(g: CanvasRenderingContext2D, r: Race): void {
   speedLines(g, p.speed, p.z);
   const shake = Math.abs(p.x) > 1 && p.speed > 0 ? Math.floor(p.z / 90) % 2 * 3 : 0;
   g.imageSmoothingEnabled = false;
-  stamp(g, carSprite(p.color), W / 2, H - 8 - shake, 112);
+  const moving = p.speed > 0;
+  if (Math.abs(p.x) > 1 && moving) dust(g, p.z);
+  g.save();
+  g.translate(W / 2, H - 8 - shake);
+  g.rotate(moving ? r.steer * 0.06 : 0);
+  stamp(g, carSprite(p.color), 0, 0, 112);
+  if (r.braking) {
+    // acende a barra traseira (coordenadas do sprite 64x36 ampliado para 112)
+    const k = 112 / 64;
+    g.fillStyle = '#ff2a1a66'; g.fillRect(-26 * k, -19 * k, 52 * k, 9 * k);
+    g.fillStyle = '#fff1c4'; g.fillRect(-23 * k, -16 * k, 46 * k, 2 * k);
+  }
+  g.restore();
   g.fillStyle = '#000a'; g.fillRect(0, 0, W, 22);
   g.fillStyle = '#fff'; g.font = '12px monospace'; g.textAlign = 'left';
   const lap = Math.min(LAPS, Math.floor(p.z / r.length) + 1);

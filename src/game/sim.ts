@@ -18,6 +18,7 @@ export interface Car { z: number; x: number; speed: number; color: string; finis
 export interface Race {
   player: Car; rivals: Car[]; time: number; length: number; curves: number[];
   model: CarModel; manual: boolean; gear: number; countdown: number;
+  steer: -1 | 0 | 1; braking: boolean;
 }
 
 export function buildCurves(): number[] {
@@ -59,10 +60,12 @@ export function createRace(rivalCount = 19, model = MODELS[0], manual = false): 
   const colors = ['#2d7ff9', '#f5c518', '#9b4dff', '#18b36b', '#ff7a1a'];
   const rivals = Array.from({ length: rivalCount }, (_, i) =>
     car(400 + i * 300, i % 2 ? 0.5 : -0.5, colors[i % colors.length], MAX_SPEED * (0.7 + (i % 7) * 0.035)));
-  return { player: car(0, 0, model.color), rivals, time: 0, length: curves.length * SEG, curves, model, manual, gear: 1, countdown: COUNTDOWN };
+  return { player: car(0, 0, model.color), rivals, time: 0, length: curves.length * SEG, curves, model, manual, gear: 1, countdown: COUNTDOWN, steer: 0, braking: false };
 }
 
 export function step(r: Race, input: Input, dt: number): void {
+  r.steer = input.right === input.left ? 0 : input.right ? 1 : -1;
+  r.braking = input.brake;
   if (r.countdown > 0) { r.countdown = Math.max(0, r.countdown - dt); return; }
   r.time += dt;
   const p = r.player;
