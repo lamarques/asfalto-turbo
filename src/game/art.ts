@@ -91,3 +91,39 @@ export function ridge(color: string, light: string, height: number, waves: numbe
     }
   });
 }
+
+/** Faixa de mar no horizonte, com reflexos. */
+export const sea = () => sprite(480, 28, (g) => {
+  box(g, '#1d7fb8', 0, 0, 480, 28); box(g, '#8fd8ee', 0, 0, 480, 2); box(g, '#1a6a9e', 0, 14, 480, 14);
+  for (let i = 0; i < 90; i++) box(g, '#bfeaf5', (i * 97) % 476, 4 + ((i * 13) % 22), 4 + (i % 3) * 2, 1);
+});
+
+/** Silhueta de prédios que se repete na horizontal; janelas acesas. */
+export const skyline = (color: string, lit: string, height: number, seed: number) => sprite(480, height, (g) => {
+  for (let x = 0, i = seed; x < 480; i++) {
+    const w = Math.min(480 - x, 24 + ((i * 17) % 22));
+    const h = Math.round(height * (0.35 + ((i * 29) % 60) / 100));
+    box(g, color, x, height - h, w, h);
+    for (let wy = height - h + 4; wy < height - 3; wy += 6) {
+      for (let wx = x + 3; wx < x + w - 3; wx += 6) if ((wx * 7 + wy * 3 + i) % 5 < 2) box(g, lit, wx, wy, 2, 3);
+    }
+    x += w;
+  }
+});
+
+export const umbrella = () => sprite(40, 40, (g) => {
+  box(g, '#e8e0d0', 19, 12, 3, 28);
+  poly(g, '#e8433a', [2, 18, 8, 7, 20, 3, 32, 7, 38, 18]);
+  poly(g, '#fff4e0', [14, 18, 17, 6, 20, 3, 23, 6, 26, 18]);
+});
+
+export const lamp = () => sprite(24, 72, (g) => {
+  box(g, '#555a70', 11, 8, 3, 64); box(g, '#555a70', 4, 6, 17, 3);
+  box(g, '#ffe9a0', 2, 9, 8, 4); box(g, '#ffe9a044', 0, 13, 12, 5);
+});
+
+export const building = () => sprite(40, 80, (g) => {
+  box(g, '#1b1d3a', 2, 6, 36, 74); box(g, '#2c2f57', 2, 6, 36, 3);
+  for (let y = 14; y < 74; y += 9) for (let x = 6; x < 34; x += 8) box(g, (x + y * 3) % 7 < 4 ? '#ffd76a' : '#2c2f57', x, y, 4, 5);
+  box(g, '#ff4fa3', 8, 1, 24, 4);
+});
