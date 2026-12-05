@@ -11,6 +11,13 @@ nav{display:flex;justify-content:space-between;width:100%;padding:8px 12px;box-s
 button{font-size:24px;width:20vw;max-width:90px;height:56px;border-radius:12px}
 #menu{position:fixed;inset:0;background:#10131aee;color:#fff;font-family:monospace;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:12px;overflow:auto;padding:16px}
 #menu[hidden],[hidden]{display:none!important}
+#local,#room{display:flex;flex-direction:column;align-items:center;gap:12px;width:100%;text-align:center}
+#online{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px;max-width:420px;border-radius:12px}
+#menu input{font:16px monospace;padding:8px;user-select:text}
+#code{width:6em;text-transform:uppercase}
+#roomcode{font-size:40px;letter-spacing:6px;color:#ffcc00;user-select:text}
+#players{margin:0;columns:2;column-gap:40px;min-width:320px;text-align:left}
+#menu button:disabled{opacity:.5}
 #cars{display:grid;grid-template-columns:repeat(2,minmax(0,200px));gap:8px;width:100%;justify-content:center}
 #menu button{width:auto;max-width:none;height:auto;font:16px monospace;padding:10px;border:3px solid transparent}
 #menu button[aria-pressed=true]{border-color:#ffcc00;background:#fff3bf}
@@ -43,10 +50,28 @@ body>nav #mute{left:calc(8px + env(safe-area-inset-left));bottom:50%;height:44px
 </nav>
 <div id="menu">
 <h1>Asfalto Turbo</h1>
+<div id="local">
 <div id="cars"></div>
 <button id="track"></button>
 <button id="trans" aria-pressed="false">Câmbio: automático</button>
 <button id="start">Largar</button>
+<fieldset id="online" hidden>
+<legend>Online</legend>
+<input id="name" maxlength="12" placeholder="Seu apelido" aria-label="Apelido" autocomplete="off">
+<label><input id="npcs" type="checkbox" checked> completar com NPCs</label>
+<button id="create">Criar sala</button>
+<input id="code" maxlength="4" placeholder="Código" aria-label="Código da sala" autocomplete="off" autocapitalize="characters">
+<button id="join">Entrar</button>
+</fieldset>
+</div>
+<div id="room" hidden>
+<p>Sala <b id="roomcode"></b></p>
+<p id="mode"></p>
+<ul id="players"></ul>
+<p id="results"></p>
+<button id="go">Largar corrida</button> <button id="invite">Copiar convite</button> <button id="quit">Sair</button>
+</div>
+<p id="status" role="status"></p>
 <small>Setas: dirigir · Z/X: marchas · M: som</small>
 </div>
 <script type="module" src="/src/main.ts"></script>
