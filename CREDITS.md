@@ -1,5 +1,5 @@
 # Créditos
-Arte atual: formas desenhadas por código, originais deste projeto. Ainda não há músicas.
+Arte atual: formas desenhadas por código, originais deste projeto. Música e efeitos: sintetizados por código em `src/audio.ts`; melodia composta com IA (Claude) para este projeto, sob a licença do repositório.
 
 Para cada música ou imagem nova, registrar: arquivo, autor ou ferramenta de IA, licença e link.
 Atenção: composição tradicional em domínio público não libera a gravação; a gravação também precisa de licença livre.

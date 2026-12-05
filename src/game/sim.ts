@@ -2,9 +2,23 @@ export const SEG = 200;
 export const LAPS = 3;
 export const MAX_SPEED = 12000;
 
+export const COUNTDOWN = 3;
+export const GEARS = [0.24, 0.42, 0.62, 0.82, 1];
+
+export interface CarModel { name: string; color: string; top: number; accel: number; grip: number }
+export const MODELS: CarModel[] = [
+  { name: 'Brasa', color: '#e5322d', top: 1.04, accel: 1, grip: 0.9 },
+  { name: 'Garoa', color: '#dfe6ee', top: 1, accel: 0.95, grip: 1.2 },
+  { name: 'Jabuticaba', color: '#8b2fb0', top: 1.08, accel: 0.85, grip: 1 },
+  { name: 'Maré', color: '#1597b8', top: 0.95, accel: 1.2, grip: 1.05 },
+];
+
 export interface Input { left: boolean; right: boolean; gas: boolean; brake: boolean }
 export interface Car { z: number; x: number; speed: number; color: string; finished: number | null }
-export interface Race { player: Car; rivals: Car[]; time: number; length: number; curves: number[] }
+export interface Race {
+  player: Car; rivals: Car[]; time: number; length: number; curves: number[];
+  model: CarModel; manual: boolean; gear: number; countdown: number;
+}
 
 export function buildCurves(): number[] {
   const parts: [number, number][] = [[80, 0], [60, 2], [40, 0], [70, -3], [50, 0], [60, 4], [40, -2], [100, 0]];
@@ -13,24 +27,64 @@ export function buildCurves(): number[] {
 
 const car = (z: number, x: number, color: string, speed = 0): Car => ({ z, x, color, speed, finished: null });
 
-export function createRace(rivalCount = 19): Race {
+/** Contorno fechado da pista para o minimapa, em coordenadas de 0 a 1. */
+export function trackOutline(curves: number[]): [number, number][] {
+  let x = 0, y = 0, bend = 0;
+  const pts: [number, number][] = curves.map((c, i) => {
+    const here: [number, number] = [x, y];
+    bend += c * 0.012;
+    const heading = (i / curves.length) * Math.PI * 2 + bend;
+    x += Math.cos(heading); y += Math.sin(heading);
+    return here;
+  });
+  // distribui a sobra pelo percurso para o circuito fechar
+  const closed = pts.map(([px, py], i): [number, number] => [px - (x * i) / pts.length, py - (y * i) / pts.length]);
+  const xs = closed.map((p) => p[0]), ys = closed.map((p) => p[1]);
+  const minX = Math.min(...xs), minY = Math.min(...ys);
+  const size = Math.max(Math.max(...xs) - minX, Math.max(...ys) - minY);
+  return closed.map(([px, py]) => [(px - minX) / size, (py - minY) / size]);
+}
+
+export function shift(r: Race, delta: number): void {
+  r.gear = Math.min(GEARS.length, Math.max(1, r.gear + delta));
+}
+
+/** Rotação do motor de 0 a 1 dentro da marcha atual. */
+export function rpm(r: Race): number {
+  return Math.min(1, r.player.speed / (MAX_SPEED * r.model.top * GEARS[r.gear - 1]));
+}
+
+export function createRace(rivalCount = 19, model = MODELS[0], manual = false): Race {
   const curves = buildCurves();
   const colors = ['#2d7ff9', '#f5c518', '#9b4dff', '#18b36b', '#ff7a1a'];
   const rivals = Array.from({ length: rivalCount }, (_, i) =>
     car(400 + i * 300, i % 2 ? 0.5 : -0.5, colors[i % colors.length], MAX_SPEED * (0.7 + (i % 7) * 0.035)));
-  return { player: car(0, 0, '#e5322d'), rivals, time: 0, length: curves.length * SEG, curves };
+  return { player: car(0, 0, model.color), rivals, time: 0, length: curves.length * SEG, curves, model, manual, gear: 1, countdown: COUNTDOWN };
 }
 
 export function step(r: Race, input: Input, dt: number): void {
+  if (r.countdown > 0) { r.countdown = Math.max(0, r.countdown - dt); return; }
   r.time += dt;
   const p = r.player;
   const goal = r.length * LAPS;
-  const ratio = p.speed / MAX_SPEED;
+  const top = MAX_SPEED * r.model.top;
   const done = p.finished !== null;
-  const accel = done || input.brake ? -MAX_SPEED : input.gas ? MAX_SPEED / 4 : -MAX_SPEED / 6;
-  p.speed = Math.min(MAX_SPEED, Math.max(0, p.speed + accel * dt));
+  if (!r.manual) {
+    if (r.gear < GEARS.length && p.speed > top * GEARS[r.gear - 1] * 0.95) shift(r, 1);
+    else if (r.gear > 1 && p.speed < top * GEARS[r.gear - 2] * 0.8) shift(r, -1);
+  }
+  const limit = top * GEARS[r.gear - 1];
+  // marcha alta em baixa velocidade acelera menos
+  const floor = r.gear > 1 ? top * GEARS[r.gear - 2] * 0.6 : 0;
+  const torque = floor && p.speed < floor ? 0.35 : 1;
+  let next = p.speed;
+  if (done || input.brake) next -= MAX_SPEED * dt;
+  else if (input.gas && p.speed <= limit) next = Math.min(limit, p.speed + (MAX_SPEED / 4) * r.model.accel * torque * (1.3 - r.gear * 0.1) * dt);
+  else next -= (MAX_SPEED / (input.gas ? 3 : 6)) * dt; // freio-motor
+  p.speed = Math.max(0, next);
+  const ratio = p.speed / MAX_SPEED;
   const curve = r.curves[Math.floor(p.z / SEG) % r.curves.length];
-  p.x += ((input.right ? 1 : 0) - (input.left ? 1 : 0)) * 2 * dt * ratio - curve * ratio * ratio * dt * 0.35;
+  p.x += ((input.right ? 1 : 0) - (input.left ? 1 : 0)) * 2 * dt * ratio - (curve * ratio * ratio * dt * 0.35) / r.model.grip;
   p.x = Math.min(2, Math.max(-2, p.x));
   if (Math.abs(p.x) > 1 && p.speed > MAX_SPEED / 4) p.speed = Math.max(MAX_SPEED / 4, p.speed - MAX_SPEED * dt);
   p.z += p.speed * dt;
