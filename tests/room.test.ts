@@ -20,17 +20,17 @@ describe('sala com vários jogadores', () => {
     const room = createRoom([entry, entry, entry]);
     expect(room.rivals.length).toBe(17);
     const cars = [...room.drivers.map((d) => d.player), ...room.rivals];
-    expect(new Set(cars.map((c) => c.z)).size).toBe(20);
+    expect(new Set(cars.map((c) => `${c.z}:${c.x}`)).size).toBe(20);
   });
   it('move cada jogador com o próprio comando', () => {
-    const room = createRoom([entry, entry], undefined, 2);
+    const room = createRoom([entry, entry], undefined, false);
     room.countdown = 0;
     stepRoom(room, [undefined, gas], 0.5);
     expect(room.drivers[0].player.speed).toBe(0);
     expect(room.drivers[1].player.speed).toBeGreaterThan(0);
   });
   it('freia quem bate por trás em outro jogador', () => {
-    const room = createRoom([entry, entry], undefined, 2);
+    const room = createRoom([entry, entry], undefined, false);
     room.countdown = 0;
     const [a, b] = room.drivers.map((d) => d.player);
     Object.assign(a, { z: 1000, x: 0, speed: 8000 });
@@ -39,8 +39,13 @@ describe('sala com vários jogadores', () => {
     expect(a.speed).toBeLessThan(3000);
     expect(b.speed).toBeGreaterThan(2900);
   });
-  it('dá a cada jogador uma posição diferente', () => {
-    const room = createRoom([entry, entry]);
-    expect([roomPosition(room, 0), roomPosition(room, 1)]).toEqual([20, 19]);
+  it('permite um racha só entre os dois, largando emparelhados', () => {
+    const room = createRoom([entry, entry], undefined, false);
+    const [a, b] = room.drivers.map((d) => d.player);
+    expect(room.rivals).toEqual([]);
+    expect(a.z).toBe(b.z);
+    expect(a.x).not.toBe(b.x);
+    b.z += 100;
+    expect([roomPosition(room, 0), roomPosition(room, 1)]).toEqual([2, 1]);
   });
 });

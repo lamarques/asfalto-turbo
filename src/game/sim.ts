@@ -97,10 +97,19 @@ export function createRace(rivalCount = 19, model = MODELS[0], manual = false, t
   return { ...world(rivals, track), ...driver(slot(0, model.color), model, manual) };
 }
 
-/** Sala com jogadores nas primeiras vagas do grid (a partir do fundo) e a máquina nas restantes. */
-export function createRoom(entries: { model: CarModel; manual: boolean }[], track = TRACKS[0], size = GRID): Room {
-  const drivers = entries.slice(0, size).map((e, k) => driver(slot(k, e.model.color), e.model, e.manual));
-  const rivals = Array.from({ length: size - drivers.length }, (_, i) => bot(drivers.length + i));
+/** Mínimo de jogadores para largar uma corrida online; o servidor aplica a regra. */
+export const MIN_PLAYERS = 2;
+
+/** Move um carro para o grid em filas de dois, para os jogadores largarem emparelhados. */
+const paired = (c: Car, k: number): Car => ({ ...c, z: Math.floor(k / 2) * 300, x: k % 2 ? 0.5 : -0.5 });
+
+/** Sala online: jogadores no fundo do grid e, se npcs, a máquina completa as 20 vagas. */
+export function createRoom(entries: { model: CarModel; manual: boolean }[], track = TRACKS[0], npcs = true): Room {
+  const players = entries.slice(0, GRID);
+  const place = (c: Car, k: number) => (players.length < MIN_PLAYERS ? c : paired(c, k));
+  const drivers = players.map((e, k) => driver(place(slot(k, e.model.color), k), e.model, e.manual));
+  const rivals = Array.from({ length: npcs ? GRID - players.length : 0 }, (_, i) =>
+    place(bot(players.length + i), players.length + i));
   return { ...world(rivals, track), drivers };
 }
 
