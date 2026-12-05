@@ -3,6 +3,9 @@
 Jogo de corrida retrô, original e open source, para navegadores e celulares.
 Inspirado no estilo dos clássicos dos anos 90, sem usar nomes, arte ou músicas deles.
 
+## Jogar
+https://lamarques.github.io/asfalto-turbo/ (disponível após a primeira publicação a partir da `main`)
+
 ## Rodando
 ```bash
 npm install
