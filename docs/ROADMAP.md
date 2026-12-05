@@ -7,6 +7,6 @@
 - 0.5.0: três pistas com relevo, cenários e trilhas ([proposta](propostas/0.5.0-pistas-e-cenarios.md))
 
 ## Próximas etapas
-1. Multiplayer online (ADR 0001): medir latência, depois salas
+1. 0.6.0: corrida online ([proposta](propostas/0.6.0-corrida-online.md))
 2. Nitro, combustível e pit stop
 3. PWA offline
