@@ -1,7 +1,7 @@
 import { bush, carSprite, curveSign, palm, ridge, type Sprite } from './art';
 import { LAPS, MAX_SPEED, SEG, formatTime, position, rpm, trackOutline, type Race } from './sim';
 
-let outline: [number, number][] | null = null;
+const outlines = new WeakMap<number[], [number, number][]>();
 let scenery: { far: Sprite; near: Sprite; palm: Sprite; bush: Sprite; left: Sprite; right: Sprite } | null = null;
 let pan = 0, lastZ = 0;
 
@@ -94,8 +94,9 @@ function hud(g: CanvasRenderingContext2D, r: Race) {
 }
 
 function minimap(g: CanvasRenderingContext2D, r: Race) {
-  outline ??= trackOutline(r.curves);
-  const at = (z: number) => outline![Math.floor(z / SEG) % outline!.length];
+  const outline = outlines.get(r.curves) ?? trackOutline(r.curves);
+  outlines.set(r.curves, outline);
+  const at = (z: number) => outline[Math.floor(z / SEG) % outline.length];
   const pos = ([x, y]: [number, number]): [number, number] => [14 + x * 70, 14 + y * 70];
   const ys = outline.map((p) => p[1]);
   panel(g, 6, 6, 86, Math.max(...ys) * 70 + 16);

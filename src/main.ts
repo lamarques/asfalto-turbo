@@ -1,5 +1,6 @@
 import { MODELS, createRace, rpm, shift, step, type Input } from './game/sim';
 import { createAudio } from './audio';
+import { TRACKS } from './game/tracks';
 import { sideSprite } from './game/art';
 import { render } from './game/render';
 
@@ -10,6 +11,7 @@ const keys: Record<string, keyof Input> = { ArrowLeft: 'left', ArrowRight: 'righ
 let race = createRace();
 let model = MODELS[0];
 let manual = false;
+let trackIndex = 0;
 let running = false;
 const audio = createAudio();
 const $ = <T extends HTMLElement = HTMLButtonElement>(id: string) => document.getElementById(id) as T;
@@ -35,8 +37,18 @@ $('trans').onclick = () => {
   showGears();
 };
 showGears();
+const showTrack = () => {
+  const t = TRACKS[trackIndex];
+  $('track').textContent = `Pista: ${t.name} (${t.description})`;
+};
+$('track').onclick = () => {
+  trackIndex = (trackIndex + 1) % TRACKS.length;
+  showTrack();
+  race = createRace(19, model, manual, TRACKS[trackIndex]); // prévia no fundo do menu
+};
+showTrack();
 $('start').onclick = () => {
-  race = createRace(19, model, manual);
+  race = createRace(19, model, manual, TRACKS[trackIndex]);
   running = true; menu.hidden = true;
   $('start').blur();
   audio.start();

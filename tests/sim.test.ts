@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { TRACKS } from '../src/game/tracks';
 import { COUNTDOWN, LAPS, createRace, formatTime, position, shift, step, trackOutline } from '../src/game/sim';
 
 const idle = { left: false, right: false, gas: false, brake: false };
@@ -74,5 +75,10 @@ describe('simulação', () => {
   it('formata o cronômetro com centésimos', () => {
     expect(formatTime(0)).toBe('00:00.00');
     expect(formatTime(75.456)).toBe('01:15.45');
+  });
+  it.each(TRACKS)('monta a pista $name com traçado próprio e minimapa válido', (track) => {
+    const r = createRace(0, undefined, false, track);
+    expect(r.curves.length).toBe(track.parts.reduce((n, [len]) => n + len, 0));
+    expect(trackOutline(r.curves).every(([x, y]) => x >= 0 && x <= 1 && y >= 0 && y <= 1)).toBe(true);
   });
 });
