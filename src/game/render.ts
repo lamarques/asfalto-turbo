@@ -126,9 +126,12 @@ export function render(g: CanvasRenderingContext2D, r: Race): void {
   background(g, r.curves[Math.floor(p.z / SEG) % r.curves.length], p.z);
   g.fillStyle = '#3d9b4a'; g.fillRect(0, H / 2, W, H / 2);
   const base = Math.floor(p.z / SEG), offset = (p.z % SEG) / SEG;
+  const height = (i: number) => r.heights[i % r.heights.length];
+  const camY = height(base) + (height(base + 1) - height(base)) * offset;
   const project = (n: number, shift: number) => {
     const scale = DEPTH / Math.max(1, n * SEG - offset * SEG + SEG);
-    return { x: W / 2 + scale * (shift - p.x * ROAD) * W / 2, y: H / 2 + scale * CAM * H / 2, w: scale * ROAD * W / 2 };
+    const rise = height(base + n) - camY;
+    return { x: W / 2 + scale * (shift - p.x * ROAD) * W / 2, y: H / 2 + scale * (CAM - rise) * H / 2, w: scale * ROAD * W / 2 };
   };
   g.imageSmoothingEnabled = false;
   const segs: { near: ReturnType<typeof project>; far: ReturnType<typeof project>; i: number }[] = [];
@@ -138,10 +141,19 @@ export function render(g: CanvasRenderingContext2D, r: Race): void {
     shift += dx; dx += r.curves[(base + n) % r.curves.length];
     segs.push({ near, far: project(n + 1, shift), i: base + n });
   }
+  // linha mais alta já coberta pelo chão mais próximo: o que passa dela fica escondido atrás do morro
+  const clip: number[] = [];
+  let top = H;
+  for (let n = 0; n < DRAW; n++) {
+    clip.push(top);
+    top = Math.min(top, segs[n].near.y);
+  }
   for (let n = DRAW - 1; n >= 0; n--) {
     const { near: a, far: b, i } = segs[n];
+    g.save();
+    g.beginPath(); g.rect(0, 0, W, clip[n]); g.clip();
     const alt = Math.floor(i / 3) % 2 === 0;
-    g.fillStyle = alt ? '#2b7a39' : '#47ad55'; g.fillRect(0, b.y, W, a.y - b.y + 1);
+    g.fillStyle = alt ? '#2b7a39' : '#47ad55'; g.fillRect(0, b.y, W, Math.max(0, a.y - b.y + 1));
     quad(g, alt ? '#f4f4f4' : '#d6342c', a.x, a.y, a.w * 1.15, b.x, b.y, b.w * 1.15);
     quad(g, alt ? '#444751' : '#5a5e69', a.x, a.y, a.w, b.x, b.y, b.w);
     if (i % r.curves.length < 2) {
@@ -169,6 +181,7 @@ export function render(g: CanvasRenderingContext2D, r: Race): void {
       const lapped = ((ahead % r.curves.length) + r.curves.length) % r.curves.length;
       if (lapped === n && n > 1) stamp(g, carSprite(c.color), a.x + c.x * a.w, a.y, a.w * 0.45);
     }
+    g.restore();
   }
   speedLines(g, p.speed, p.z);
   const shake = Math.abs(p.x) > 1 && p.speed > 0 ? Math.floor(p.z / 90) % 2 * 3 : 0;
