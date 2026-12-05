@@ -51,3 +51,14 @@ de entrada (por exemplo, com Cloudflare Tunnel).
 - A validar: latência a partir do Brasil, capacidade de upload e autorização de uso do servidor.
 
 Recomendação revista, se a validação passar: usar esta opção no protótipo, no lugar da recomendação anterior.
+
+### Escolhas para o protótipo em servidor próprio
+
+- Linguagem: TypeScript em Node.js, para o servidor usar a mesma simulação (`sim.ts`) do jogo.
+- Banco de dados: nenhum no protótipo (salas ficam em memória). PostgreSQL quando houver ranking.
+- Provisionamento: Terraform. O estado do Terraform e as variáveis sensíveis ficam fora do repositório.
+- Entrega: o GitHub Actions, em runners hospedados pelo GitHub, gera a imagem e publica no GitHub
+  Container Registry. O servidor busca a imagem por conta própria.
+- **Sem runner auto-hospedado ligado a este repositório público:** um pull request de fork poderia
+  executar código no servidor. Se for preciso um runner próprio, ele deve ficar em um repositório
+  privado de infraestrutura.
