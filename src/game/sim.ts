@@ -1,3 +1,5 @@
+import { TRACKS, type Track } from './tracks';
+
 export const SEG = 200;
 export const LAPS = 3;
 export const MAX_SPEED = 12000;
@@ -22,8 +24,7 @@ export interface Race {
   lapsDone: number; lapStart: number; bestLap: number | null;
 }
 
-export function buildCurves(): number[] {
-  const parts: [number, number][] = [[80, 0], [60, 2], [40, 0], [70, -3], [50, 0], [60, 4], [40, -2], [100, 0]];
+export function buildCurves(parts: Track['parts'] = TRACKS[0].parts): number[] {
   return parts.flatMap(([n, c]) => Array.from({ length: n }, (_, i) => c * Math.sin((Math.PI * i) / n)));
 }
 
@@ -56,8 +57,8 @@ export function rpm(r: Race): number {
   return Math.min(1, r.player.speed / (MAX_SPEED * r.model.top * GEARS[r.gear - 1]));
 }
 
-export function createRace(rivalCount = 19, model = MODELS[0], manual = false): Race {
-  const curves = buildCurves();
+export function createRace(rivalCount = 19, model = MODELS[0], manual = false, track = TRACKS[0]): Race {
+  const curves = buildCurves(track.parts);
   const colors = ['#2d7ff9', '#f5c518', '#9b4dff', '#18b36b', '#ff7a1a'];
   const rivals = Array.from({ length: rivalCount }, (_, i) =>
     car(400 + i * 300, i % 2 ? 0.5 : -0.5, colors[i % colors.length], MAX_SPEED * (0.7 + (i % 7) * 0.035)));
