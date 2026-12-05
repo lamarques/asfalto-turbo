@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.0 - 2026-12-05
+### Adicionado
+- Corrida online (experimental): salas com código, convite, 2 a 20 jogadores, com NPCs ou racha só entre os jogadores
+- Aparece apenas quando o jogo é aberto com `?servidor=`; o modo solo não muda
+- Servidor autoritativo em Docker (`server/`), com o protocolo documentado
+
 ## 0.5.0 - 2026-12-05
 ### Adicionado
 - Três pistas com seleção no menu: Serra do Entardecer, Litoral Norte e Metrópole Noturna

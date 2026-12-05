@@ -1,6 +1,13 @@
-# Servidor (teste de latência)
+# Servidor das corridas online
 
-Primeiro passo do multiplayer: devolve cada mensagem recebida, para medir o tempo de ida e volta.
+Salas em memória com código de convite. O servidor calcula a corrida com `src/game/sim.ts`.
+Para jogar, abra o jogo informando o endereço do servidor:
+
+```
+https://lamarques.github.io/asfalto-turbo/?servidor=ENDERECO.trycloudflare.com
+```
+
+O botão "Copiar convite" gera o link já com o servidor e o código da sala. Sem `?servidor=`, o menu online fica escondido.
 
 ```bash
 cd server
@@ -8,7 +15,7 @@ docker compose up -d --build
 docker compose logs tunnel | grep trycloudflare.com   # endereço temporário
 ```
 
-Abra o endereço no celular ou no computador. Para parar e remover só este projeto:
+Abrir o endereço mostra a página de latência. Para atualizar: `git pull` e repita o `up`. Para parar e remover só este projeto:
 
 ```bash
 docker compose down

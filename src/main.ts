@@ -3,6 +3,7 @@ import { createAudio } from './audio';
 import { TRACKS } from './game/tracks';
 import { sideSprite } from './game/art';
 import { render } from './game/render';
+import { setupOnline } from './online/ui';
 
 const canvas = document.querySelector('canvas')!;
 const g = canvas.getContext('2d')!;
@@ -53,15 +54,29 @@ $('start').onclick = () => {
   $('start').blur();
   audio.start(race.theme);
 };
+for (const id of ['create', 'join', 'go']) $(id).addEventListener('click', () => audio.unlock());
+const online = setupOnline({
+  choice: () => ({ model: MODELS.indexOf(model), manual, track: trackIndex }),
+  onStart(next) {
+    race = next;
+    $('up').hidden = $('down').hidden = !next.manual;
+    running = true; menu.hidden = true;
+    (document.activeElement as HTMLElement | null)?.blur();
+    audio.start(next.theme);
+  },
+  onEnd() { running = false; menu.hidden = false; showGears(); audio.stop(); },
+});
 const restart = () => {
+  // no online a volta ao menu acontece quando o servidor encerra a corrida
+  if (online.active()) return;
   if (running && race.player.finished !== null) { running = false; menu.hidden = false; audio.stop(); }
 };
-const gear = (delta: number) => { if (running && race.manual) shift(race, delta); };
+const gear = (delta: number) => { if (!online.shift(delta) && running && race.manual) shift(race, delta); };
 $('up').onclick = () => gear(1);
 $('down').onclick = () => gear(-1);
 $('mute').onclick = () => audio.toggle();
 addEventListener('keydown', (e) => {
-  if (e.repeat) return;
+  if (e.repeat || e.target instanceof HTMLInputElement) return;
   const k = e.key.toLowerCase();
   if (k === 'x') gear(1);
   if (k === 'z') gear(-1);
@@ -71,6 +86,7 @@ document.addEventListener('visibilitychange', () => audio.pause(document.hidden)
 
 for (const type of ['keydown', 'keyup'] as const) {
   addEventListener(type, (e) => {
+    if (e.target instanceof HTMLInputElement) return;
     const k = keys[e.key];
     if (k) { input[k] = type === 'keydown'; e.preventDefault(); }
     if (e.key === 'Enter' && type === 'keydown') restart();
@@ -87,7 +103,8 @@ addEventListener('blur', () => { input.left = input.right = input.gas = input.br
 let last = performance.now();
 function frame(now: number) {
   if (running) {
-    step(race, input, Math.min(0.05, Math.max(0, (now - last) / 1000)));
+    const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
+    if (!online.frame(input, dt)) step(race, input, dt);
     audio.update(rpm(race), race.countdown);
   }
   last = now;

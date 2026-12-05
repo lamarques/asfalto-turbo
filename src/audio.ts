@@ -45,18 +45,24 @@ export function createAudio() {
   let timer: ReturnType<typeof setInterval> | undefined;
   let muted = false, beat = 0, lastCount = 0;
 
+  function init() {
+    if (!ctx) {
+      ctx = new AudioContext();
+      master = ctx.createGain(); master.gain.value = muted ? 0 : 1; master.connect(ctx.destination);
+      engine = ctx.createOscillator(); engine.type = 'sawtooth';
+      engineGain = ctx.createGain(); engineGain.gain.value = 0;
+      const filter = ctx.createBiquadFilter(); filter.frequency.value = 600;
+      engine.connect(filter).connect(engineGain).connect(master); engine.start();
+    }
+  }
+
   return {
+    /** Chamar num toque: o navegador só libera o som assim. */
+    unlock() { init(); void ctx!.resume(); },
     start(theme: Theme) {
       const song = SONGS[theme];
-      if (!ctx) {
-        ctx = new AudioContext();
-        master = ctx.createGain(); master.gain.value = muted ? 0 : 1; master.connect(ctx.destination);
-        engine = ctx.createOscillator(); engine.type = 'sawtooth';
-        engineGain = ctx.createGain(); engineGain.gain.value = 0;
-        const filter = ctx.createBiquadFilter(); filter.frequency.value = 600;
-        engine.connect(filter).connect(engineGain).connect(master); engine.start();
-      }
-      void ctx.resume();
+      init();
+      void ctx!.resume();
       clearInterval(timer); beat = 0; lastCount = 0;
       timer = setInterval(() => {
         if (ctx!.state !== 'running' || lastCount > 0) return;

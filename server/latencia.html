@@ -10,10 +10,10 @@
 const out = document.getElementById('out');
 const times = [];
 const ws = new WebSocket(location.origin.replace(/^http/, 'ws') + '/ws');
-const ping = () => ws.send(String(performance.now()));
+const ping = () => ws.send(JSON.stringify({ t: 'ping', n: performance.now() }));
 ws.onopen = ping;
 ws.onmessage = (e) => {
-  times.push(performance.now() - Number(e.data));
+  times.push(performance.now() - JSON.parse(e.data).n);
   const sorted = [...times].sort((a, b) => a - b);
   const at = (q) => Math.round(sorted[Math.floor(q * (sorted.length - 1))]);
   out.textContent = `amostras ${times.length}/50 | mínimo ${at(0)} ms | mediana ${at(0.5)} ms | p95 ${at(0.95)} ms`;

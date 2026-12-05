@@ -5,8 +5,9 @@
 - 0.3.0: gráficos 16 bits originais
 - 0.4.0: sensação de velocidade e novo painel
 - 0.5.0: três pistas com relevo, cenários e trilhas ([proposta](propostas/0.5.0-pistas-e-cenarios.md))
+- 0.6.0: corrida online experimental, com servidor próprio
 
 ## Próximas etapas
-1. Multiplayer online (ADR 0001): medir latência, depois salas
+1. Completar o online ([proposta](propostas/0.6.0-corrida-online.md)): endereço fixo e isolamento da rede (antes de divulgar)
 2. Nitro, combustível e pit stop
 3. PWA offline
