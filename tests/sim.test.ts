@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { COUNTDOWN, LAPS, createRace, position, shift, step, trackOutline } from '../src/game/sim';
+import { COUNTDOWN, LAPS, createRace, formatTime, position, shift, step, trackOutline } from '../src/game/sim';
 
 const idle = { left: false, right: false, gas: false, brake: false };
 
@@ -56,5 +56,23 @@ describe('simulação', () => {
     expect([r.steer, r.braking]).toEqual([-1, true]);
     step(r, { ...idle, left: true, right: true }, 0.01);
     expect([r.steer, r.braking]).toEqual([0, false]);
+  });
+  it('guarda a melhor volta', () => {
+    const r = createRace(0);
+    r.countdown = 0;
+    const lap = (seconds: number) => {
+      r.time += seconds;
+      r.player.z = r.length * (r.lapsDone + 1);
+      step(r, idle, 0.001);
+    };
+    lap(12);
+    lap(9);
+    lap(11);
+    expect(r.lapsDone).toBe(3);
+    expect(r.bestLap).toBeCloseTo(9, 1);
+  });
+  it('formata o cronômetro com centésimos', () => {
+    expect(formatTime(0)).toBe('00:00.00');
+    expect(formatTime(75.456)).toBe('01:15.45');
   });
 });

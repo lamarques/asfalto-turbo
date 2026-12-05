@@ -1,5 +1,5 @@
 import { bush, carSprite, curveSign, palm, ridge, type Sprite } from './art';
-import { LAPS, MAX_SPEED, SEG, position, rpm, trackOutline, type Race } from './sim';
+import { LAPS, MAX_SPEED, SEG, formatTime, position, rpm, trackOutline, type Race } from './sim';
 
 let outline: [number, number][] | null = null;
 let scenery: { far: Sprite; near: Sprite; palm: Sprite; bush: Sprite; left: Sprite; right: Sprite } | null = null;
@@ -73,13 +73,35 @@ function dashboard(g: CanvasRenderingContext2D, r: Race) {
   g.fillText(`${r.manual ? 'MAN' : 'AUTO'} ${r.gear}`, cx, cy + 25);
 }
 
+function panel(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) {
+  g.fillStyle = '#10121ccc'; g.fillRect(x, y, w, h);
+}
+
+/** Cronômetro no alto, posição em destaque e voltas à direita. */
+function hud(g: CanvasRenderingContext2D, r: Race) {
+  panel(g, W / 2 - 62, 6, 124, 24);
+  panel(g, W - 100, 6, 94, 62);
+  g.textAlign = 'center'; g.fillStyle = '#fff'; g.font = 'bold 18px monospace';
+  g.fillText(formatTime(r.player.finished ?? r.time), W / 2, 24);
+  g.fillStyle = '#ffcc00'; g.font = 'bold 28px monospace';
+  g.fillText(`${position(r)}º`, W - 53, 31);
+  g.fillStyle = '#fff'; g.font = '10px monospace';
+  g.fillText(`de ${r.rivals.length + 1}`, W - 53, 42);
+  g.fillText(`VOLTA ${Math.min(LAPS, r.lapsDone + 1)}/${LAPS}`, W - 53, 53);
+  g.fillText(`MELHOR ${r.bestLap === null ? '--' : formatTime(r.bestLap).slice(1)}`, W - 53, 64);
+}
+
 function minimap(g: CanvasRenderingContext2D, r: Race) {
   outline ??= trackOutline(r.curves);
   const at = (z: number) => outline![Math.floor(z / SEG) % outline!.length];
-  const pos = ([x, y]: [number, number]): [number, number] => [10 + x * 70, 32 + y * 70];
-  g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath();
-  outline.forEach((p) => g.lineTo(...pos(p)));
-  g.closePath(); g.stroke();
+  const pos = ([x, y]: [number, number]): [number, number] => [14 + x * 70, 14 + y * 70];
+  const ys = outline.map((p) => p[1]);
+  panel(g, 6, 6, 86, Math.max(...ys) * 70 + 16);
+  for (const [color, width] of [['#000', 6], ['#fff', 3]] as const) {
+    g.strokeStyle = color; g.lineWidth = width; g.beginPath();
+    outline.forEach((p) => g.lineTo(...pos(p)));
+    g.closePath(); g.stroke();
+  }
   const dot = (z: number, color: string, size: number) => {
     const [x, y] = pos(at(z)); g.fillStyle = color; g.fillRect(x - size / 2, y - size / 2, size, size);
   };
@@ -161,10 +183,7 @@ export function render(g: CanvasRenderingContext2D, r: Race): void {
     g.fillStyle = '#fff1c4'; g.fillRect(-23 * k, -16 * k, 46 * k, 2 * k);
   }
   g.restore();
-  g.fillStyle = '#000a'; g.fillRect(0, 0, W, 22);
-  g.fillStyle = '#fff'; g.font = '12px monospace'; g.textAlign = 'left';
-  const lap = Math.min(LAPS, Math.floor(p.z / r.length) + 1);
-  g.fillText(`POS ${position(r)}/${r.rivals.length + 1}  VOLTA ${lap}/${LAPS}  ${r.time.toFixed(1)}s`, 8, 15);
+  hud(g, r);
   minimap(g, r);
   dashboard(g, r);
   g.fillStyle = '#fff';
