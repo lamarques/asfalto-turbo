@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.0 - 2026-12-05
+### Adicionado
+- Riscos de velocidade, mais contraste no chão e na pista e mais placas de curva
+- Carro inclina ao virar, acende a luz de freio e levanta poeira
+- Cronômetro com centésimos e melhor volta
+### Alterado
+- Novo painel, com posição em destaque e minimapa reforçado
+- Botões sobrepostos no celular deitado
+
 ## 0.3.0 - 2026-12-05
 ### Alterado
 - Carros em pixel art, na pista e no menu
