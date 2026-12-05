@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Asfalto Turbo: latência</title>
+<body style="font: 18px monospace; padding: 16px">
+<h1>Latência até o servidor</h1>
+<p id="out">conectando...</p>
+<script>
+const out = document.getElementById('out');
+const times = [];
+const ws = new WebSocket(location.origin.replace(/^http/, 'ws') + '/ws');
+const ping = () => ws.send(String(performance.now()));
+ws.onopen = ping;
+ws.onmessage = (e) => {
+  times.push(performance.now() - Number(e.data));
+  const sorted = [...times].sort((a, b) => a - b);
+  const at = (q) => Math.round(sorted[Math.floor(q * (sorted.length - 1))]);
+  out.textContent = `amostras ${times.length}/50 | mínimo ${at(0)} ms | mediana ${at(0.5)} ms | p95 ${at(0.95)} ms`;
+  if (times.length < 50) setTimeout(ping, 100); else ws.close();
+};
+ws.onerror = () => { out.textContent = 'falha na conexão'; };
+</script>
+</body>
+</html>

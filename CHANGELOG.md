@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.0 - 2026-12-05
+### Adicionado
+- Três pistas com seleção no menu: Serra do Entardecer, Litoral Norte e Metrópole Noturna
+- Relevo com subidas e descidas, que também afetam a velocidade
+- Cenários próprios para o litoral e a metrópole
+- Uma trilha original por pista
+- Servidor mínimo para medir latência (primeiro passo do multiplayer; não faz parte do jogo publicado)
+
 ## 0.4.0 - 2026-12-05
 ### Adicionado
 - Riscos de velocidade, mais contraste no chão e na pista e mais placas de curva

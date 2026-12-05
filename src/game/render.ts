@@ -1,24 +1,60 @@
-import { bush, carSprite, curveSign, palm, ridge, type Sprite } from './art';
+import { building, bush, carSprite, curveSign, lamp, palm, ridge, sea, skyline, umbrella, type Sprite } from './art';
+import type { Theme } from './tracks';
 import { LAPS, MAX_SPEED, SEG, formatTime, position, rpm, trackOutline, type Race } from './sim';
 
-let outline: [number, number][] | null = null;
-let scenery: { far: Sprite; near: Sprite; palm: Sprite; bush: Sprite; left: Sprite; right: Sprite } | null = null;
+const outlines = new WeakMap<number[], [number, number][]>();
 let pan = 0, lastZ = 0;
 
-const loadScenery = () => ({
-  far: ridge('#7a5a9e', '#a784bd', 70, 3, 1), near: ridge('#2f6b5a', '#4d9273', 42, 5, 4),
-  palm: palm(), bush: bush(), left: curveSign(-1), right: curveSign(1),
-});
+interface Prop { img: Sprite; /** largura em relação à meia pista */ size: number }
+interface Look {
+  sky: string[]; sun: { color: string; x: number; y: number; r: number }; stars: boolean;
+  /** camadas do horizonte e quanto cada uma acompanha as curvas */
+  layers: [Sprite, number][];
+  ground: [string, string]; tall: Prop; low: Prop;
+}
 
-function background(g: CanvasRenderingContext2D, curve: number, z: number) {
-  const art = (scenery ??= loadScenery());
-  const sky = ['#2b4ca8', '#4a6fc4', '#7a8fd0', '#b79ac4', '#f0a98c', '#ffd08a'];
-  sky.forEach((c, i) => { g.fillStyle = c; g.fillRect(0, (i * H) / 12, W, H / 12 + 1); });
-  g.fillStyle = '#fff1b0'; g.beginPath(); g.arc(360, 100, 22, 0, 7); g.fill();
+const LOOKS: Record<Theme, () => Look> = {
+  serra: () => ({
+    sky: ['#2b4ca8', '#4a6fc4', '#7a8fd0', '#b79ac4', '#f0a98c', '#ffd08a'],
+    sun: { color: '#fff1b0', x: 360, y: 100, r: 22 }, stars: false,
+    layers: [[ridge('#7a5a9e', '#a784bd', 70, 3, 1), 0.5], [ridge('#2f6b5a', '#4d9273', 42, 5, 4), 1]],
+    ground: ['#2b7a39', '#47ad55'], tall: { img: palm(), size: 0.8 }, low: { img: bush(), size: 0.5 },
+  }),
+  litoral: () => ({
+    sky: ['#1668c9', '#2f86d8', '#52a6e4', '#7cc2ec', '#a8dcf2', '#d8f1f6'],
+    sun: { color: '#fffbe0', x: 110, y: 46, r: 18 }, stars: false,
+    layers: [[ridge('#5d8fb0', '#83b0c8', 54, 2, 2), 0.4], [sea(), 0.8]],
+    ground: ['#d9b877', '#ead092'], tall: { img: palm(), size: 0.9 }, low: { img: umbrella(), size: 0.55 },
+  }),
+  metropole: () => ({
+    sky: ['#05061a', '#0a0c28', '#121238', '#1f1848', '#3a2058', '#6a2a62'],
+    sun: { color: '#e8ecff', x: 390, y: 42, r: 13 }, stars: true,
+    layers: [[skyline('#1c1a40', '#6f6aa8', 80, 2), 0.4], [skyline('#0e0f24', '#ffd76a', 52, 7), 1]],
+    ground: ['#161826', '#1e2132'], tall: { img: building(), size: 1.1 }, low: { img: lamp(), size: 0.35 },
+  }),
+};
+
+const looks = new Map<Theme, Look>();
+let signs: { left: Sprite; right: Sprite } | null = null;
+
+function lookFor(theme: Theme): Look {
+  const look = looks.get(theme) ?? LOOKS[theme]();
+  looks.set(theme, look);
+  return look;
+}
+
+function background(g: CanvasRenderingContext2D, look: Look, curve: number, z: number) {
+  look.sky.forEach((c, i) => { g.fillStyle = c; g.fillRect(0, (i * H) / 12, W, H / 12 + 1); });
+  if (look.stars) {
+    g.fillStyle = '#cfd4ff';
+    for (let i = 0; i < 50; i++) g.fillRect((i * 131) % W, (i * 47) % 80, 1, 1);
+  }
+  const { color, x: sx, y: sy, r: radius } = look.sun;
+  g.fillStyle = color; g.beginPath(); g.arc(sx, sy, radius, 0, 7); g.fill();
   const moved = z - lastZ;
   if (moved > 0 && moved < 2000) pan += curve * moved * 0.004;
   lastZ = z;
-  for (const [img, speed] of [[art.far, 0.5], [art.near, 1]] as const) {
+  for (const [img, speed] of look.layers) {
     const x = -((((pan * speed) % W) + W) % W);
     g.drawImage(img, x, H / 2 - img.height); g.drawImage(img, x + W, H / 2 - img.height);
   }
@@ -94,8 +130,9 @@ function hud(g: CanvasRenderingContext2D, r: Race) {
 }
 
 function minimap(g: CanvasRenderingContext2D, r: Race) {
-  outline ??= trackOutline(r.curves);
-  const at = (z: number) => outline![Math.floor(z / SEG) % outline!.length];
+  const outline = outlines.get(r.curves) ?? trackOutline(r.curves);
+  outlines.set(r.curves, outline);
+  const at = (z: number) => outline[Math.floor(z / SEG) % outline.length];
   const pos = ([x, y]: [number, number]): [number, number] => [14 + x * 70, 14 + y * 70];
   const ys = outline.map((p) => p[1]);
   panel(g, 6, 6, 86, Math.max(...ys) * 70 + 16);
@@ -122,12 +159,17 @@ function quad(g: CanvasRenderingContext2D, color: string, x1: number, y1: number
 
 export function render(g: CanvasRenderingContext2D, r: Race): void {
   const p = r.player;
-  background(g, r.curves[Math.floor(p.z / SEG) % r.curves.length], p.z);
-  g.fillStyle = '#3d9b4a'; g.fillRect(0, H / 2, W, H / 2);
+  const look = lookFor(r.theme);
+  const sign = (signs ??= { left: curveSign(-1), right: curveSign(1) });
+  background(g, look, r.curves[Math.floor(p.z / SEG) % r.curves.length], p.z);
+  g.fillStyle = look.ground[1]; g.fillRect(0, H / 2, W, H / 2);
   const base = Math.floor(p.z / SEG), offset = (p.z % SEG) / SEG;
+  const height = (i: number) => r.heights[i % r.heights.length];
+  const camY = height(base) + (height(base + 1) - height(base)) * offset;
   const project = (n: number, shift: number) => {
     const scale = DEPTH / Math.max(1, n * SEG - offset * SEG + SEG);
-    return { x: W / 2 + scale * (shift - p.x * ROAD) * W / 2, y: H / 2 + scale * CAM * H / 2, w: scale * ROAD * W / 2 };
+    const rise = height(base + n) - camY;
+    return { x: W / 2 + scale * (shift - p.x * ROAD) * W / 2, y: H / 2 + scale * (CAM - rise) * H / 2, w: scale * ROAD * W / 2 };
   };
   g.imageSmoothingEnabled = false;
   const segs: { near: ReturnType<typeof project>; far: ReturnType<typeof project>; i: number }[] = [];
@@ -137,10 +179,19 @@ export function render(g: CanvasRenderingContext2D, r: Race): void {
     shift += dx; dx += r.curves[(base + n) % r.curves.length];
     segs.push({ near, far: project(n + 1, shift), i: base + n });
   }
+  // linha mais alta já coberta pelo chão mais próximo: o que passa dela fica escondido atrás do morro
+  const clip: number[] = [];
+  let top = H;
+  for (let n = 0; n < DRAW; n++) {
+    clip.push(top);
+    top = Math.min(top, segs[n].near.y);
+  }
   for (let n = DRAW - 1; n >= 0; n--) {
     const { near: a, far: b, i } = segs[n];
+    g.save();
+    g.beginPath(); g.rect(0, 0, W, clip[n]); g.clip();
     const alt = Math.floor(i / 3) % 2 === 0;
-    g.fillStyle = alt ? '#2b7a39' : '#47ad55'; g.fillRect(0, b.y, W, a.y - b.y + 1);
+    g.fillStyle = look.ground[alt ? 0 : 1]; g.fillRect(0, b.y, W, Math.max(0, a.y - b.y + 1));
     quad(g, alt ? '#f4f4f4' : '#d6342c', a.x, a.y, a.w * 1.15, b.x, b.y, b.w * 1.15);
     quad(g, alt ? '#444751' : '#5a5e69', a.x, a.y, a.w, b.x, b.y, b.w);
     if (i % r.curves.length < 2) {
@@ -152,22 +203,22 @@ export function render(g: CanvasRenderingContext2D, r: Race): void {
       for (const lane of [-0.33, 0.33]) quad(g, '#e8e8e8', a.x + a.w * lane, a.y, a.w * 0.015, b.x + b.w * lane, b.y, b.w * 0.015);
     }
     if (n > 2) {
-      const art = scenery!;
       const index = i % r.curves.length;
       const ahead = r.curves[(index + 15) % r.curves.length];
       if (Math.abs(ahead) > 1.2 && index % 4 === 0) {
-        stamp(g, ahead < 0 ? art.left : art.right, a.x - Math.sign(ahead) * a.w * 1.35, a.y, a.w * 0.3);
+        stamp(g, ahead < 0 ? sign.left : sign.right, a.x - Math.sign(ahead) * a.w * 1.35, a.y, a.w * 0.3);
       } else if (index % 11 === 0) {
         const side = index % 22 === 0 ? -1 : 1;
-        stamp(g, art.palm, a.x + side * a.w * 1.8, a.y, a.w * 0.8);
+        stamp(g, look.tall.img, a.x + side * a.w * 1.8, a.y, a.w * look.tall.size);
       }
-      if (index % 7 === 3) stamp(g, art.bush, a.x + (index % 2 ? -1 : 1) * a.w * 2.4, a.y, a.w * 0.5);
+      if (index % 7 === 3) stamp(g, look.low.img, a.x + (index % 2 ? -1 : 1) * a.w * 2.4, a.y, a.w * look.low.size);
     }
     for (const c of r.rivals) {
       const ahead = Math.floor(c.z / SEG) - base;
       const lapped = ((ahead % r.curves.length) + r.curves.length) % r.curves.length;
       if (lapped === n && n > 1) stamp(g, carSprite(c.color), a.x + c.x * a.w, a.y, a.w * 0.45);
     }
+    g.restore();
   }
   speedLines(g, p.speed, p.z);
   const shake = Math.abs(p.x) > 1 && p.speed > 0 ? Math.floor(p.z / 90) % 2 * 3 : 0;

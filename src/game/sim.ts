@@ -1,3 +1,5 @@
+import { TRACKS, type Theme, type Track } from './tracks';
+
 export const SEG = 200;
 export const LAPS = 3;
 export const MAX_SPEED = 12000;
@@ -16,15 +18,23 @@ export const MODELS: CarModel[] = [
 export interface Input { left: boolean; right: boolean; gas: boolean; brake: boolean }
 export interface Car { z: number; x: number; speed: number; color: string; finished: number | null }
 export interface Race {
-  player: Car; rivals: Car[]; time: number; length: number; curves: number[];
+  player: Car; rivals: Car[]; time: number; length: number; curves: number[]; heights: number[]; theme: Theme;
   model: CarModel; manual: boolean; gear: number; countdown: number;
   steer: -1 | 0 | 1; braking: boolean;
   lapsDone: number; lapStart: number; bestLap: number | null;
 }
 
-export function buildCurves(): number[] {
-  const parts: [number, number][] = [[80, 0], [60, 2], [40, 0], [70, -3], [50, 0], [60, 4], [40, -2], [100, 0]];
+export function buildCurves(parts: Track['parts'] = TRACKS[0].parts): number[] {
   return parts.flatMap(([n, c]) => Array.from({ length: n }, (_, i) => c * Math.sin((Math.PI * i) / n)));
+}
+
+/** Altura de cada segmento da pista. */
+export function buildHeights(count: number, hills: Track['hills']): number[] {
+  const heights = new Array<number>(count).fill(0);
+  for (const [start, length, height] of hills) {
+    for (let i = 0; i <= length && start + i < count; i++) heights[start + i] += (height * (1 - Math.cos((2 * Math.PI * i) / length))) / 2;
+  }
+  return heights;
 }
 
 const car = (z: number, x: number, color: string, speed = 0): Car => ({ z, x, color, speed, finished: null });
@@ -56,12 +66,12 @@ export function rpm(r: Race): number {
   return Math.min(1, r.player.speed / (MAX_SPEED * r.model.top * GEARS[r.gear - 1]));
 }
 
-export function createRace(rivalCount = 19, model = MODELS[0], manual = false): Race {
-  const curves = buildCurves();
+export function createRace(rivalCount = 19, model = MODELS[0], manual = false, track = TRACKS[0]): Race {
+  const curves = buildCurves(track.parts);
   const colors = ['#2d7ff9', '#f5c518', '#9b4dff', '#18b36b', '#ff7a1a'];
   const rivals = Array.from({ length: rivalCount }, (_, i) =>
     car(400 + i * 300, i % 2 ? 0.5 : -0.5, colors[i % colors.length], MAX_SPEED * (0.7 + (i % 7) * 0.035)));
-  return { player: car(0, 0, model.color), rivals, time: 0, length: curves.length * SEG, curves, model, manual, gear: 1, countdown: COUNTDOWN, steer: 0, braking: false, lapsDone: 0, lapStart: 0, bestLap: null };
+  return { player: car(0, 0, model.color), rivals, time: 0, length: curves.length * SEG, curves, heights: buildHeights(curves.length, track.hills), theme: track.theme, model, manual, gear: 1, countdown: COUNTDOWN, steer: 0, braking: false, lapsDone: 0, lapStart: 0, bestLap: null };
 }
 
 export function step(r: Race, input: Input, dt: number): void {
@@ -85,6 +95,10 @@ export function step(r: Race, input: Input, dt: number): void {
   if (done || input.brake) next -= MAX_SPEED * dt;
   else if (input.gas && p.speed <= limit) next = Math.min(limit, p.speed + (MAX_SPEED / 4) * r.model.accel * torque * (1.3 - r.gear * 0.1) * dt);
   else next -= (MAX_SPEED / (input.gas ? 3 : 6)) * dt; // freio-motor
+  // subida segura o carro, descida embala
+  const i = Math.floor(p.z / SEG) % r.heights.length;
+  const slope = r.heights[(i + 1) % r.heights.length] - r.heights[i];
+  if (next > 0) next = Math.min(top * 1.05, next - slope * 7 * dt);
   p.speed = Math.max(0, next);
   const ratio = p.speed / MAX_SPEED;
   const curve = r.curves[Math.floor(p.z / SEG) % r.curves.length];
