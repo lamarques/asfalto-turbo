@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { TRACKS } from '../src/game/tracks';
-import { COUNTDOWN, LAPS, createRace, formatTime, position, shift, step, trackOutline } from '../src/game/sim';
+import { COUNTDOWN, LAPS, SEG, createRace, formatTime, position, shift, step, trackOutline } from '../src/game/sim';
 
 const idle = { left: false, right: false, gas: false, brake: false };
 
@@ -80,5 +80,25 @@ describe('simulação', () => {
     const r = createRace(0, undefined, false, track);
     expect(r.curves.length).toBe(track.parts.reduce((n, [len]) => n + len, 0));
     expect(trackOutline(r.curves).every(([x, y]) => x >= 0 && x <= 1 && y >= 0 && y <= 1)).toBe(true);
+  });
+  it.each(TRACKS)('fecha o relevo de $name no nível zero', (track) => {
+    const { heights } = createRace(0, undefined, false, track);
+    expect(heights[0]).toBeCloseTo(0);
+    expect(heights[heights.length - 1]).toBeCloseTo(0);
+    expect(Math.max(...heights)).toBeGreaterThan(0);
+  });
+  it('perde velocidade na subida e ganha na descida', () => {
+    const speedAt = (segment: number) => {
+      const r = createRace(0);
+      r.countdown = 0;
+      r.gear = 5;
+      r.manual = true;
+      r.player.speed = 9000;
+      r.player.z = segment * SEG;
+      step(r, { ...idle, gas: true }, 0.1);
+      return r.player.speed;
+    };
+    expect(speedAt(60)).toBeLessThan(speedAt(0)); // subindo o primeiro morro
+    expect(speedAt(105)).toBeGreaterThan(speedAt(0)); // descendo
   });
 });
