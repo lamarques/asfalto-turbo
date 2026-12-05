@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LAPS, createRace, position, step } from '../src/game/sim';
+import { COUNTDOWN, LAPS, createRace, position, shift, step, trackOutline } from '../src/game/sim';
 
 const idle = { left: false, right: false, gas: false, brake: false };
 
@@ -7,6 +7,7 @@ describe('simulação', () => {
   it('larga em último num grid de 20', () => expect(position(createRace())).toBe(20));
   it('acelera', () => {
     const r = createRace(0);
+    r.countdown = 0;
     step(r, { ...idle, gas: true }, 1);
     expect(r.player.speed).toBeGreaterThan(0);
   });
@@ -17,8 +18,36 @@ describe('simulação', () => {
   });
   it('registra a chegada', () => {
     const r = createRace(0);
+    r.countdown = 0;
     r.player.z = r.length * LAPS;
     step(r, idle, 0.01);
     expect(r.player.finished).not.toBeNull();
+  });
+  it('segura o grid durante a contagem regressiva', () => {
+    const r = createRace();
+    step(r, { ...idle, gas: true }, COUNTDOWN - 0.1);
+    expect(r.player.speed).toBe(0);
+    expect(r.time).toBe(0);
+    expect(r.rivals[0].z).toBe(400);
+  });
+  it('limita a velocidade pela marcha no câmbio manual', () => {
+    const r = createRace(0, undefined, true);
+    r.countdown = 0;
+    for (let i = 0; i < 600; i++) step(r, { ...idle, gas: true }, 1 / 60);
+    const first = r.player.speed;
+    expect(first).toBeLessThan(3100);
+    shift(r, 1);
+    step(r, { ...idle, gas: true }, 0.5);
+    expect(r.player.speed).toBeGreaterThan(first);
+  });
+  it('troca de marcha sozinho no automático', () => {
+    const r = createRace(0);
+    r.countdown = 0;
+    for (let i = 0; i < 1200; i++) step(r, { ...idle, gas: true }, 1 / 60);
+    expect(r.gear).toBe(5);
+  });
+  it('desenha um minimapa dentro dos limites', () => {
+    const pts = trackOutline(createRace().curves);
+    expect(pts.every(([x, y]) => x >= 0 && x <= 1 && y >= 0 && y <= 1)).toBe(true);
   });
 });
