@@ -6,7 +6,7 @@
 <title>Asfalto Turbo</title>
 <style>
 body{margin:0;background:#111;display:flex;flex-direction:column;align-items:center;touch-action:none;user-select:none}
-canvas{width:min(100vw,calc((100vh - 150px) * 16 / 9));width:min(100vw,calc((100dvh - 150px) * 16 / 9));aspect-ratio:16/9;image-rendering:pixelated}
+body>canvas{width:min(100vw,calc((100vh - 150px) * 16 / 9));width:min(100vw,calc((100dvh - 150px) * 16 / 9));aspect-ratio:16/9;image-rendering:pixelated}
 nav{display:flex;justify-content:space-between;width:100%;padding:8px 12px;box-sizing:border-box}
 button{font-size:24px;width:20vw;max-width:90px;height:56px;border-radius:12px}
 #menu{position:fixed;inset:0;background:#10131aee;color:#fff;font-family:monospace;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:12px;overflow:auto;padding:16px}
@@ -14,7 +14,7 @@ button{font-size:24px;width:20vw;max-width:90px;height:56px;border-radius:12px}
 #cars{display:grid;grid-template-columns:repeat(2,minmax(0,200px));gap:8px;width:100%;justify-content:center}
 #menu button{width:auto;max-width:none;height:auto;font:16px monospace;padding:10px;border:3px solid transparent}
 #menu button[aria-pressed=true]{border-color:#ffcc00;background:#fff3bf}
-#cars i{display:block;height:14px;border-radius:8px 14px 3px 3px;border:1px solid #000}
+#cars canvas{display:block;width:100%;aspect-ratio:72/28;margin-bottom:4px}
 nav.extra{justify-content:center;gap:12px;padding-top:0}
 </style>
 </head>

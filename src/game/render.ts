@@ -1,6 +1,51 @@
+import { bush, carSprite, curveSign, palm, ridge, type Sprite } from './art';
 import { LAPS, MAX_SPEED, SEG, position, rpm, trackOutline, type Race } from './sim';
 
 let outline: [number, number][] | null = null;
+let scenery: { far: Sprite; near: Sprite; palm: Sprite; bush: Sprite; left: Sprite; right: Sprite } | null = null;
+let pan = 0, lastZ = 0;
+
+const loadScenery = () => ({
+  far: ridge('#7a5a9e', '#a784bd', 70, 3, 1), near: ridge('#2f6b5a', '#4d9273', 42, 5, 4),
+  palm: palm(), bush: bush(), left: curveSign(-1), right: curveSign(1),
+});
+
+function background(g: CanvasRenderingContext2D, curve: number, z: number) {
+  const art = (scenery ??= loadScenery());
+  const sky = ['#2b4ca8', '#4a6fc4', '#7a8fd0', '#b79ac4', '#f0a98c', '#ffd08a'];
+  sky.forEach((c, i) => { g.fillStyle = c; g.fillRect(0, (i * H) / 12, W, H / 12 + 1); });
+  g.fillStyle = '#fff1b0'; g.beginPath(); g.arc(360, 100, 22, 0, 7); g.fill();
+  const moved = z - lastZ;
+  if (moved > 0 && moved < 2000) pan += curve * moved * 0.004;
+  lastZ = z;
+  for (const [img, speed] of [[art.far, 0.5], [art.near, 1]] as const) {
+    const x = -((((pan * speed) % W) + W) % W);
+    g.drawImage(img, x, H / 2 - img.height); g.drawImage(img, x + W, H / 2 - img.height);
+  }
+}
+
+/** Desenha um sprite apoiado em (x, y) com a largura pedida. */
+function stamp(g: CanvasRenderingContext2D, img: Sprite, x: number, y: number, w: number) {
+  const h = (w * img.height) / img.width;
+  g.drawImage(img, x - w / 2, y - h, w, h);
+}
+
+/** Painel inferior direito: arco de rotação, velocidade e marcha. */
+function dashboard(g: CanvasRenderingContext2D, r: Race) {
+  const cx = W - 52, cy = H - 48, level = rpm(r);
+  g.fillStyle = '#10121ccc'; g.beginPath(); g.arc(cx, cy, 44, 0, 7); g.fill();
+  g.lineWidth = 6;
+  for (let i = 0; i < 18; i++) {
+    const a = Math.PI * (0.8 + (i / 18) * 1.4);
+    g.strokeStyle = i / 18 >= level ? '#3a3d4d' : i > 14 ? '#ff4136' : '#35d0ba';
+    g.beginPath(); g.arc(cx, cy, 38, a, a + 0.18); g.stroke();
+  }
+  g.textAlign = 'center'; g.fillStyle = '#fff'; g.font = 'bold 20px monospace';
+  g.fillText(String(Math.round((r.player.speed / MAX_SPEED) * 280)), cx, cy + 2);
+  g.font = '9px monospace'; g.fillText('km/h', cx, cy + 12);
+  g.fillStyle = '#ffcc00'; g.font = 'bold 11px monospace';
+  g.fillText(`${r.manual ? 'MAN' : 'AUTO'} ${r.gear}`, cx, cy + 25);
+}
 
 function minimap(g: CanvasRenderingContext2D, r: Race) {
   outline ??= trackOutline(r.curves);
@@ -25,22 +70,16 @@ function quad(g: CanvasRenderingContext2D, color: string, x1: number, y1: number
   g.fill();
 }
 
-function drawCar(g: CanvasRenderingContext2D, x: number, y: number, w: number, color: string) {
-  const h = w * 0.5;
-  g.fillStyle = '#111'; g.fillRect(x - w / 2, y - h * 0.35, w * 0.22, h * 0.35); g.fillRect(x + w * 0.28, y - h * 0.35, w * 0.22, h * 0.35);
-  g.fillStyle = color; g.fillRect(x - w * 0.45, y - h * 0.7, w * 0.9, h * 0.5);
-  g.fillStyle = '#bfe6ff'; g.fillRect(x - w * 0.25, y - h, w * 0.5, h * 0.3);
-}
-
 export function render(g: CanvasRenderingContext2D, r: Race): void {
   const p = r.player;
-  g.fillStyle = '#6ec6ff'; g.fillRect(0, 0, W, H);
-  g.fillStyle = '#2f8f46'; g.fillRect(0, H / 2, W, H / 2);
+  background(g, r.curves[Math.floor(p.z / SEG) % r.curves.length], p.z);
+  g.fillStyle = '#3d9b4a'; g.fillRect(0, H / 2, W, H / 2);
   const base = Math.floor(p.z / SEG), offset = (p.z % SEG) / SEG;
   const project = (n: number, shift: number) => {
     const scale = DEPTH / Math.max(1, n * SEG - offset * SEG + SEG);
     return { x: W / 2 + scale * (shift - p.x * ROAD) * W / 2, y: H / 2 + scale * CAM * H / 2, w: scale * ROAD * W / 2 };
   };
+  g.imageSmoothingEnabled = false;
   const segs: { near: ReturnType<typeof project>; far: ReturnType<typeof project>; i: number }[] = [];
   let shift = 0, dx = -r.curves[base % r.curves.length] * offset;
   for (let n = 0; n < DRAW; n++) {
@@ -51,25 +90,44 @@ export function render(g: CanvasRenderingContext2D, r: Race): void {
   for (let n = DRAW - 1; n >= 0; n--) {
     const { near: a, far: b, i } = segs[n];
     const alt = Math.floor(i / 3) % 2 === 0;
-    g.fillStyle = alt ? '#2f8f46' : '#37a352'; g.fillRect(0, b.y, W, a.y - b.y + 1);
-    quad(g, alt ? '#fff' : '#d33', a.x, a.y, a.w * 1.12, b.x, b.y, b.w * 1.12);
-    quad(g, i % r.curves.length < 3 ? '#fff' : '#555', a.x, a.y, a.w, b.x, b.y, b.w);
-    if (alt) quad(g, '#eee', a.x, a.y, a.w * 0.02, b.x, b.y, b.w * 0.02);
+    g.fillStyle = alt ? '#358a42' : '#3d9b4a'; g.fillRect(0, b.y, W, a.y - b.y + 1);
+    quad(g, alt ? '#f4f4f4' : '#d6342c', a.x, a.y, a.w * 1.15, b.x, b.y, b.w * 1.15);
+    quad(g, alt ? '#4b4e57' : '#52555f', a.x, a.y, a.w, b.x, b.y, b.w);
+    if (i % r.curves.length < 2) {
+      for (let k = 0; k < 10; k++) {
+        const t = -0.9 + k * 0.2;
+        quad(g, (k + i) % 2 ? '#111' : '#fff', a.x + a.w * t, a.y, a.w * 0.1, b.x + b.w * t, b.y, b.w * 0.1);
+      }
+    } else if (alt) {
+      for (const lane of [-0.33, 0.33]) quad(g, '#e8e8e8', a.x + a.w * lane, a.y, a.w * 0.015, b.x + b.w * lane, b.y, b.w * 0.015);
+    }
+    if (n > 2) {
+      const art = scenery!;
+      const index = i % r.curves.length;
+      const ahead = r.curves[(index + 15) % r.curves.length];
+      if (Math.abs(ahead) > 1.2 && index % 8 === 0) {
+        stamp(g, ahead < 0 ? art.left : art.right, a.x - Math.sign(ahead) * a.w * 1.35, a.y, a.w * 0.3);
+      } else if (index % 11 === 0) {
+        const side = index % 22 === 0 ? -1 : 1;
+        stamp(g, art.palm, a.x + side * a.w * 1.8, a.y, a.w * 0.8);
+      }
+      if (index % 7 === 3) stamp(g, art.bush, a.x + (index % 2 ? -1 : 1) * a.w * 2.4, a.y, a.w * 0.5);
+    }
     for (const c of r.rivals) {
       const ahead = Math.floor(c.z / SEG) - base;
       const lapped = ((ahead % r.curves.length) + r.curves.length) % r.curves.length;
-      if (lapped === n && n > 1) drawCar(g, a.x + c.x * a.w, a.y, a.w * 0.4, c.color);
+      if (lapped === n && n > 1) stamp(g, carSprite(c.color), a.x + c.x * a.w, a.y, a.w * 0.45);
     }
   }
-  drawCar(g, W / 2, H - 12, 90, p.color);
+  const shake = Math.abs(p.x) > 1 && p.speed > 0 ? Math.floor(p.z / 90) % 2 * 3 : 0;
+  g.imageSmoothingEnabled = false;
+  stamp(g, carSprite(p.color), W / 2, H - 8 - shake, 112);
   g.fillStyle = '#000a'; g.fillRect(0, 0, W, 22);
   g.fillStyle = '#fff'; g.font = '12px monospace'; g.textAlign = 'left';
   const lap = Math.min(LAPS, Math.floor(p.z / r.length) + 1);
-  g.fillText(`POS ${position(r)}/${r.rivals.length + 1}  VOLTA ${lap}/${LAPS}  ${Math.round((p.speed / MAX_SPEED) * 280)} km/h  ${r.manual ? 'MAN' : 'AUTO'} ${r.gear}  ${r.time.toFixed(1)}s`, 8, 15);
+  g.fillText(`POS ${position(r)}/${r.rivals.length + 1}  VOLTA ${lap}/${LAPS}  ${r.time.toFixed(1)}s`, 8, 15);
   minimap(g, r);
-  const level = rpm(r);
-  g.fillStyle = '#000a'; g.fillRect(W - 112, 28, 104, 10);
-  g.fillStyle = level > 0.9 ? '#ff4136' : '#2ecc40'; g.fillRect(W - 110, 30, 100 * level, 6);
+  dashboard(g, r);
   g.fillStyle = '#fff';
   if (r.countdown > 0 || r.time < 0.8) {
     g.textAlign = 'center'; g.font = 'bold 56px monospace';

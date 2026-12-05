@@ -1,0 +1,93 @@
+// Arte original do Asfalto Turbo, desenhada por código e pré-renderizada como pixel art.
+export type Sprite = HTMLCanvasElement;
+
+function sprite(w: number, h: number, paint: (g: CanvasRenderingContext2D) => void): Sprite {
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  paint(c.getContext('2d')!);
+  return c;
+}
+
+function poly(g: CanvasRenderingContext2D, color: string, pts: number[]) {
+  g.fillStyle = color; g.beginPath();
+  for (let i = 0; i < pts.length; i += 2) g.lineTo(pts[i], pts[i + 1]);
+  g.fill();
+}
+
+const box = (g: CanvasRenderingContext2D, color: string, x: number, y: number, w: number, h: number) => {
+  g.fillStyle = color; g.fillRect(x, y, w, h);
+};
+
+const cache = new Map<string, Sprite>();
+
+/** Traseira do carro: barra de luz única, aerofólio alto e escape central. */
+export function carSprite(color: string): Sprite {
+  let s = cache.get(color);
+  if (s) return s;
+  s = sprite(64, 36, (g) => {
+    box(g, '#0006', 3, 32, 58, 4);
+    box(g, '#141418', 3, 22, 12, 12); box(g, '#141418', 49, 22, 12, 12);
+    poly(g, '#101018', [14, 15, 20, 3, 44, 3, 50, 15]);
+    poly(g, color, [17, 14, 21, 4, 43, 4, 47, 14]);
+    poly(g, '#25405c', [20, 13, 23, 6, 41, 6, 44, 13]);
+    poly(g, '#8fd0f0', [23, 7, 31, 7, 26, 12, 21, 12]);
+    poly(g, '#101018', [1, 29, 3, 17, 12, 13, 52, 13, 61, 17, 63, 29]);
+    poly(g, color, [3, 28, 5, 18, 13, 15, 51, 15, 59, 18, 61, 28]);
+    box(g, '#fff5', 13, 15, 38, 2); box(g, '#0004', 4, 25, 56, 4);
+    box(g, '#101018', 8, 10, 48, 4); box(g, color, 9, 11, 46, 2);
+    box(g, '#101018', 15, 13, 2, 4); box(g, '#101018', 47, 13, 2, 4);
+    box(g, '#101018', 7, 19, 50, 5); box(g, '#ff3b30', 9, 20, 46, 3); box(g, '#ffb3a8', 9, 20, 46, 1);
+    box(g, '#f2f2e8', 25, 25, 14, 4); box(g, '#303038', 28, 26, 8, 2);
+    box(g, '#101018', 8, 29, 48, 3); box(g, '#b8b8c0', 29, 30, 6, 3);
+  });
+  cache.set(color, s);
+  return s;
+}
+
+/** Perfil usado no menu. */
+export function sideSprite(color: string): Sprite {
+  return sprite(72, 28, (g) => {
+    poly(g, '#101018', [2, 21, 4, 12, 20, 10, 30, 3, 48, 3, 60, 10, 69, 11, 70, 21]);
+    poly(g, color, [4, 20, 6, 14, 21, 12, 31, 5, 47, 5, 59, 12, 67, 13, 68, 20]);
+    poly(g, '#25405c', [25, 11, 32, 6, 46, 6, 54, 11]);
+    box(g, '#fff6', 7, 14, 58, 1); box(g, '#ff3b30', 4, 15, 3, 3); box(g, '#ffe680', 64, 14, 4, 3);
+    for (const x of [17, 55]) {
+      for (const [r, c] of [[7, '#141418'], [4, '#c8c8d0'], [1.5, '#50505a']] as const) {
+        g.fillStyle = c; g.beginPath(); g.arc(x, 20, r, 0, 7); g.fill();
+      }
+    }
+  });
+}
+
+export const palm = () => sprite(48, 72, (g) => {
+  poly(g, '#7a4a22', [21, 72, 24, 22, 28, 22, 29, 72]);
+  for (let y = 28; y < 70; y += 6) box(g, '#5a3418', 22, y, 6, 2);
+  for (const [x, y] of [[0, 30], [3, 8], [24, 0], [45, 8], [48, 30]]) {
+    poly(g, '#14703a', [24, 20, (x + 24) / 2, Math.min(y, 20) - 6, x, y, (x + 24) / 2, (y + 20) / 2 + 4]);
+    poly(g, '#2fa84f', [24, 20, (x + 24) / 2, Math.min(y, 20) - 4, x, y]);
+  }
+});
+
+export const bush = () => sprite(32, 18, (g) => {
+  for (const [x, y, r, c] of [[8, 12, 8, '#1d6b34'], [23, 12, 9, '#1d6b34'], [16, 9, 9, '#2c8c46'], [13, 6, 3, '#57b862']] as const) {
+    g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+  }
+});
+
+/** Placa de curva, no padrão amarelo e preto. dir: -1 esquerda, 1 direita. */
+export const curveSign = (dir: number) => sprite(32, 40, (g) => {
+  box(g, '#777', 14, 24, 4, 16); box(g, '#111', 0, 0, 32, 26); box(g, '#ffcc00', 2, 2, 28, 22);
+  g.translate(16, 13); g.scale(dir, 1);
+  for (const x of [-10, 0]) poly(g, '#111', [x, -8, x + 5, -8, x + 11, 0, x + 5, 8, x, 8, x + 6, 0]);
+});
+
+/** Faixa de horizonte que se repete na horizontal. */
+export function ridge(color: string, light: string, height: number, waves: number, seed: number): Sprite {
+  return sprite(480, height, (g) => {
+    for (let x = 0; x < 480; x += 2) {
+      const a = (x / 480) * Math.PI * 2;
+      const top = Math.round(height * (0.45 - 0.25 * Math.sin(a * waves + seed) - 0.15 * Math.sin(a * (waves * 2 + 1) + seed * 3)));
+      box(g, color, x, top, 2, height - top); box(g, light, x, top, 2, 3);
+    }
+  });
+}
