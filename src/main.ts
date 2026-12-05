@@ -1,4 +1,5 @@
-import { createRace, step, type Input } from './game/sim';
+import { MODELS, createRace, rpm, shift, step, type Input } from './game/sim';
+import { createAudio } from './audio';
 import { render } from './game/render';
 
 const canvas = document.querySelector('canvas')!;
@@ -6,13 +7,59 @@ const g = canvas.getContext('2d')!;
 const input: Input = { left: false, right: false, gas: false, brake: false };
 const keys: Record<string, keyof Input> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'gas', ArrowDown: 'brake' };
 let race = createRace();
-const restart = () => { if (race.player.finished !== null) race = createRace(); };
+let model = MODELS[0];
+let manual = false;
+let running = false;
+const audio = createAudio();
+const $ = <T extends HTMLElement = HTMLButtonElement>(id: string) => document.getElementById(id) as T;
+const menu = $<HTMLElement>('menu');
+
+const stars = (v: number, min: number, max: number) => '★'.repeat(1 + Math.round(((v - min) / (max - min)) * 4));
+const range = (k: 'top' | 'accel' | 'grip') => [Math.min(...MODELS.map((m) => m[k])), Math.max(...MODELS.map((m) => m[k]))] as const;
+for (const m of MODELS) {
+  const b = document.createElement('button');
+  b.innerHTML = `<i style="background:${m.color}"></i><b>${m.name}</b><br>Final ${stars(m.top, ...range('top'))}<br>Arranque ${stars(m.accel, ...range('accel'))}<br>Aderência ${stars(m.grip, ...range('grip'))}`;
+  b.setAttribute('aria-pressed', String(m === model));
+  b.onclick = () => {
+    model = m;
+    for (const other of $('cars').children) other.setAttribute('aria-pressed', String(other === b));
+  };
+  $('cars').append(b);
+}
+const showGears = () => { $('up').hidden = $('down').hidden = !manual; };
+$('trans').onclick = () => {
+  manual = !manual;
+  $('trans').textContent = `Câmbio: ${manual ? 'manual' : 'automático'}`;
+  showGears();
+};
+showGears();
+$('start').onclick = () => {
+  race = createRace(19, model, manual);
+  running = true; menu.hidden = true;
+  $('start').blur();
+  audio.start();
+};
+const restart = () => {
+  if (running && race.player.finished !== null) { running = false; menu.hidden = false; audio.stop(); }
+};
+const gear = (delta: number) => { if (running && race.manual) shift(race, delta); };
+$('up').onclick = () => gear(1);
+$('down').onclick = () => gear(-1);
+$('mute').onclick = () => audio.toggle();
+addEventListener('keydown', (e) => {
+  if (e.repeat) return;
+  const k = e.key.toLowerCase();
+  if (k === 'x') gear(1);
+  if (k === 'z') gear(-1);
+  if (k === 'm') audio.toggle();
+});
+document.addEventListener('visibilitychange', () => audio.pause(document.hidden));
 
 for (const type of ['keydown', 'keyup'] as const) {
   addEventListener(type, (e) => {
     const k = keys[e.key];
     if (k) { input[k] = type === 'keydown'; e.preventDefault(); }
-    if (e.key === 'Enter') restart();
+    if (e.key === 'Enter' && type === 'keydown') restart();
   });
 }
 for (const b of document.querySelectorAll<HTMLButtonElement>('button[data-key]')) {
@@ -25,7 +72,10 @@ addEventListener('blur', () => { input.left = input.right = input.gas = input.br
 
 let last = performance.now();
 function frame(now: number) {
-  step(race, input, Math.min(0.05, Math.max(0, (now - last) / 1000)));
+  if (running) {
+    step(race, input, Math.min(0.05, Math.max(0, (now - last) / 1000)));
+    audio.update(rpm(race), race.countdown);
+  }
   last = now;
   render(g, race);
   requestAnimationFrame(frame);

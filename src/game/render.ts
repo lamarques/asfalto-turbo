@@ -1,4 +1,20 @@
-import { LAPS, MAX_SPEED, SEG, position, type Race } from './sim';
+import { LAPS, MAX_SPEED, SEG, position, rpm, trackOutline, type Race } from './sim';
+
+let outline: [number, number][] | null = null;
+
+function minimap(g: CanvasRenderingContext2D, r: Race) {
+  outline ??= trackOutline(r.curves);
+  const at = (z: number) => outline![Math.floor(z / SEG) % outline!.length];
+  const pos = ([x, y]: [number, number]): [number, number] => [10 + x * 70, 32 + y * 70];
+  g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath();
+  outline.forEach((p) => g.lineTo(...pos(p)));
+  g.closePath(); g.stroke();
+  const dot = (z: number, color: string, size: number) => {
+    const [x, y] = pos(at(z)); g.fillStyle = color; g.fillRect(x - size / 2, y - size / 2, size, size);
+  };
+  for (const c of r.rivals) dot(c.z, '#222', 3);
+  dot(r.player.z, '#ff2d2d', 6);
+}
 
 const W = 480, H = 270, DRAW = 120, DEPTH = 0.8, ROAD = 1000, CAM = 900;
 
@@ -49,10 +65,19 @@ export function render(g: CanvasRenderingContext2D, r: Race): void {
   g.fillStyle = '#000a'; g.fillRect(0, 0, W, 22);
   g.fillStyle = '#fff'; g.font = '12px monospace'; g.textAlign = 'left';
   const lap = Math.min(LAPS, Math.floor(p.z / r.length) + 1);
-  g.fillText(`POS ${position(r)}/${r.rivals.length + 1}  VOLTA ${lap}/${LAPS}  ${Math.round((p.speed / MAX_SPEED) * 280)} km/h  ${r.time.toFixed(1)}s`, 8, 15);
+  g.fillText(`POS ${position(r)}/${r.rivals.length + 1}  VOLTA ${lap}/${LAPS}  ${Math.round((p.speed / MAX_SPEED) * 280)} km/h  ${r.manual ? 'MAN' : 'AUTO'} ${r.gear}  ${r.time.toFixed(1)}s`, 8, 15);
+  minimap(g, r);
+  const level = rpm(r);
+  g.fillStyle = '#000a'; g.fillRect(W - 112, 28, 104, 10);
+  g.fillStyle = level > 0.9 ? '#ff4136' : '#2ecc40'; g.fillRect(W - 110, 30, 100 * level, 6);
+  g.fillStyle = '#fff';
+  if (r.countdown > 0 || r.time < 0.8) {
+    g.textAlign = 'center'; g.font = 'bold 56px monospace';
+    g.fillText(r.countdown > 0 ? String(Math.ceil(r.countdown)) : 'JÁ!', W / 2, H / 2 - 20);
+  }
   if (p.finished !== null) {
     g.textAlign = 'center'; g.font = '24px monospace';
     g.fillText(`CHEGADA! ${position(r)}º lugar`, W / 2, H / 2 - 30);
-    g.font = '12px monospace'; g.fillText('Enter ou toque na tela para reiniciar', W / 2, H / 2 - 8);
+    g.font = '12px monospace'; g.fillText('Enter ou toque na tela para voltar ao menu', W / 2, H / 2 - 8);
   }
 }
