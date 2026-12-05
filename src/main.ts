@@ -1,5 +1,6 @@
 import { MODELS, createRace, rpm, shift, step, type Input } from './game/sim';
 import { createAudio } from './audio';
+import { sideSprite } from './game/art';
 import { render } from './game/render';
 
 const canvas = document.querySelector('canvas')!;
@@ -18,7 +19,8 @@ const stars = (v: number, min: number, max: number) => '★'.repeat(1 + Math.rou
 const range = (k: 'top' | 'accel' | 'grip') => [Math.min(...MODELS.map((m) => m[k])), Math.max(...MODELS.map((m) => m[k]))] as const;
 for (const m of MODELS) {
   const b = document.createElement('button');
-  b.innerHTML = `<i style="background:${m.color}"></i><b>${m.name}</b><br>Final ${stars(m.top, ...range('top'))}<br>Arranque ${stars(m.accel, ...range('accel'))}<br>Aderência ${stars(m.grip, ...range('grip'))}`;
+  b.innerHTML = `<b>${m.name}</b><br>Final ${stars(m.top, ...range('top'))}<br>Arranque ${stars(m.accel, ...range('accel'))}<br>Aderência ${stars(m.grip, ...range('grip'))}`;
+  b.prepend(sideSprite(m.color));
   b.setAttribute('aria-pressed', String(m === model));
   b.onclick = () => {
     model = m;
