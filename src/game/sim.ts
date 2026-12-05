@@ -1,4 +1,4 @@
-import { TRACKS, type Track } from './tracks';
+import { TRACKS, type Theme, type Track } from './tracks';
 
 export const SEG = 200;
 export const LAPS = 3;
@@ -18,7 +18,7 @@ export const MODELS: CarModel[] = [
 export interface Input { left: boolean; right: boolean; gas: boolean; brake: boolean }
 export interface Car { z: number; x: number; speed: number; color: string; finished: number | null }
 export interface Race {
-  player: Car; rivals: Car[]; time: number; length: number; curves: number[]; heights: number[];
+  player: Car; rivals: Car[]; time: number; length: number; curves: number[]; heights: number[]; theme: Theme;
   model: CarModel; manual: boolean; gear: number; countdown: number;
   steer: -1 | 0 | 1; braking: boolean;
   lapsDone: number; lapStart: number; bestLap: number | null;
@@ -71,7 +71,7 @@ export function createRace(rivalCount = 19, model = MODELS[0], manual = false, t
   const colors = ['#2d7ff9', '#f5c518', '#9b4dff', '#18b36b', '#ff7a1a'];
   const rivals = Array.from({ length: rivalCount }, (_, i) =>
     car(400 + i * 300, i % 2 ? 0.5 : -0.5, colors[i % colors.length], MAX_SPEED * (0.7 + (i % 7) * 0.035)));
-  return { player: car(0, 0, model.color), rivals, time: 0, length: curves.length * SEG, curves, heights: buildHeights(curves.length, track.hills), model, manual, gear: 1, countdown: COUNTDOWN, steer: 0, braking: false, lapsDone: 0, lapStart: 0, bestLap: null };
+  return { player: car(0, 0, model.color), rivals, time: 0, length: curves.length * SEG, curves, heights: buildHeights(curves.length, track.hills), theme: track.theme, model, manual, gear: 1, countdown: COUNTDOWN, steer: 0, braking: false, lapsDone: 0, lapStart: 0, bestLap: null };
 }
 
 export function step(r: Race, input: Input, dt: number): void {
