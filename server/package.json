@@ -1,0 +1,9 @@
+{
+  "name": "asfalto-turbo-server",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": { "start": "node server.ts" },
+  "dependencies": { "ws": "^8.23.1" }
+}

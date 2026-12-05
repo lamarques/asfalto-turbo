@@ -1,0 +1,29 @@
+# Projeto isolado: rede própria, nenhuma porta publicada na máquina.
+name: asfalto-turbo
+
+services:
+  game:
+    build: .
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 256m
+    cpus: 1
+    pids_limit: 100
+    logging: &logs
+      driver: json-file
+      options: { max-size: 5m, max-file: "2" }
+
+  # Túnel rápido da Cloudflare, só para teste: endereço aleatório, sem conta nem token.
+  tunnel:
+    image: cloudflare/cloudflared:2026.10.4
+    command: tunnel --no-autoupdate --url http://game:8080
+    depends_on: [game]
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 128m
+    cpus: 0.5
+    logging: *logs
