@@ -1,7 +1,13 @@
 # Servidor das corridas online
 
 Salas em memória com código de convite. O servidor calcula a corrida com `src/game/sim.ts`.
-O jogo publicado ainda não se conecta a ele (isso vem com o menu online).
+Para jogar, abra o jogo informando o endereço do servidor:
+
+```
+https://lamarques.github.io/asfalto-turbo/?servidor=ENDERECO.trycloudflare.com
+```
+
+O botão "Copiar convite" gera o link já com o servidor e o código da sala. Sem `?servidor=`, o menu online fica escondido.
 
 ```bash
 cd server
