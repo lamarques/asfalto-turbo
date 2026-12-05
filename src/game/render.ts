@@ -30,6 +30,21 @@ function stamp(g: CanvasRenderingContext2D, img: Sprite, x: number, y: number, w
   g.drawImage(img, x - w / 2, y - h, w, h);
 }
 
+/** Riscos nas bordas acima de 200 km/h; ficam fora do centro da pista. */
+function speedLines(g: CanvasRenderingContext2D, speed: number, z: number) {
+  const strength = Math.min(1, ((speed / MAX_SPEED) * 280 - 200) / 80);
+  if (strength <= 0) return;
+  g.strokeStyle = `rgba(255,255,255,${0.35 * strength})`; g.lineWidth = 2; g.beginPath();
+  for (let i = 0; i < 12; i++) {
+    const side = i % 2 ? 1 : -1;
+    const t = (z / 2500 + i * 0.17) % 1;
+    const dx = side * (150 + t * 100), dy = ((i * 37) % 100) - 30;
+    g.moveTo(W / 2 + dx, H / 2 + dy * (0.6 + t));
+    g.lineTo(W / 2 + dx * 1.18, H / 2 + dy * (0.6 + t) * 1.18);
+  }
+  g.stroke();
+}
+
 /** Painel inferior direito: arco de rotação, velocidade e marcha. */
 function dashboard(g: CanvasRenderingContext2D, r: Race) {
   const cx = W - 52, cy = H - 48, level = rpm(r);
@@ -90,9 +105,9 @@ export function render(g: CanvasRenderingContext2D, r: Race): void {
   for (let n = DRAW - 1; n >= 0; n--) {
     const { near: a, far: b, i } = segs[n];
     const alt = Math.floor(i / 3) % 2 === 0;
-    g.fillStyle = alt ? '#358a42' : '#3d9b4a'; g.fillRect(0, b.y, W, a.y - b.y + 1);
+    g.fillStyle = alt ? '#2b7a39' : '#47ad55'; g.fillRect(0, b.y, W, a.y - b.y + 1);
     quad(g, alt ? '#f4f4f4' : '#d6342c', a.x, a.y, a.w * 1.15, b.x, b.y, b.w * 1.15);
-    quad(g, alt ? '#4b4e57' : '#52555f', a.x, a.y, a.w, b.x, b.y, b.w);
+    quad(g, alt ? '#444751' : '#5a5e69', a.x, a.y, a.w, b.x, b.y, b.w);
     if (i % r.curves.length < 2) {
       for (let k = 0; k < 10; k++) {
         const t = -0.9 + k * 0.2;
@@ -105,7 +120,7 @@ export function render(g: CanvasRenderingContext2D, r: Race): void {
       const art = scenery!;
       const index = i % r.curves.length;
       const ahead = r.curves[(index + 15) % r.curves.length];
-      if (Math.abs(ahead) > 1.2 && index % 8 === 0) {
+      if (Math.abs(ahead) > 1.2 && index % 4 === 0) {
         stamp(g, ahead < 0 ? art.left : art.right, a.x - Math.sign(ahead) * a.w * 1.35, a.y, a.w * 0.3);
       } else if (index % 11 === 0) {
         const side = index % 22 === 0 ? -1 : 1;
@@ -119,6 +134,7 @@ export function render(g: CanvasRenderingContext2D, r: Race): void {
       if (lapped === n && n > 1) stamp(g, carSprite(c.color), a.x + c.x * a.w, a.y, a.w * 0.45);
     }
   }
+  speedLines(g, p.speed, p.z);
   const shake = Math.abs(p.x) > 1 && p.speed > 0 ? Math.floor(p.z / 90) % 2 * 3 : 0;
   g.imageSmoothingEnabled = false;
   stamp(g, carSprite(p.color), W / 2, H - 8 - shake, 112);
