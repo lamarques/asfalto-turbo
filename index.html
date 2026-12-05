@@ -16,6 +16,20 @@ button{font-size:24px;width:20vw;max-width:90px;height:56px;border-radius:12px}
 #menu button[aria-pressed=true]{border-color:#ffcc00;background:#fff3bf}
 #cars canvas{display:block;width:100%;aspect-ratio:72/28;margin-bottom:4px}
 nav.extra{justify-content:center;gap:12px;padding-top:0}
+/* celular deitado: jogo em tela cheia e botões sobre os cantos */
+@media (orientation:landscape) and (pointer:coarse){
+body{height:100vh;height:100dvh;justify-content:center;overflow:hidden}
+body>canvas{width:min(100vw,calc(100vh * 16 / 9));width:min(100vw,calc(100dvh * 16 / 9))}
+body>nav{position:fixed;display:contents}
+body>nav button{position:fixed;width:64px;height:60px;opacity:.55;bottom:calc(8px + env(safe-area-inset-bottom))}
+[data-key=left]{left:calc(8px + env(safe-area-inset-left))}
+[data-key=right]{left:calc(80px + env(safe-area-inset-left))}
+[data-key=brake]{right:calc(80px + env(safe-area-inset-right))}
+[data-key=gas]{right:calc(8px + env(safe-area-inset-right))}
+#down{left:calc(8px + env(safe-area-inset-left));margin-bottom:72px}
+#up{left:calc(80px + env(safe-area-inset-left));margin-bottom:72px}
+body>nav #mute{left:calc(8px + env(safe-area-inset-left));bottom:50%;height:44px}
+}
 </style>
 </head>
 <body>

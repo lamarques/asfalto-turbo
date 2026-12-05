@@ -1,5 +1,5 @@
 import { bush, carSprite, curveSign, palm, ridge, type Sprite } from './art';
-import { LAPS, MAX_SPEED, SEG, position, rpm, trackOutline, type Race } from './sim';
+import { LAPS, MAX_SPEED, SEG, formatTime, position, rpm, trackOutline, type Race } from './sim';
 
 let outline: [number, number][] | null = null;
 let scenery: { far: Sprite; near: Sprite; palm: Sprite; bush: Sprite; left: Sprite; right: Sprite } | null = null;
@@ -30,9 +30,37 @@ function stamp(g: CanvasRenderingContext2D, img: Sprite, x: number, y: number, w
   g.drawImage(img, x - w / 2, y - h, w, h);
 }
 
+/** Riscos nas bordas acima de 200 km/h; ficam fora do centro da pista. */
+function speedLines(g: CanvasRenderingContext2D, speed: number, z: number) {
+  const strength = Math.min(1, ((speed / MAX_SPEED) * 280 - 200) / 80);
+  if (strength <= 0) return;
+  g.strokeStyle = `rgba(255,255,255,${0.35 * strength})`; g.lineWidth = 2; g.beginPath();
+  for (let i = 0; i < 12; i++) {
+    const side = i % 2 ? 1 : -1;
+    const t = (z / 2500 + i * 0.17) % 1;
+    const dx = side * (150 + t * 100), dy = ((i * 37) % 100) - 30;
+    g.moveTo(W / 2 + dx, H / 2 + dy * (0.6 + t));
+    g.lineTo(W / 2 + dx * 1.18, H / 2 + dy * (0.6 + t) * 1.18);
+  }
+  g.stroke();
+}
+
+/** Poeira saindo das rodas quando o carro está fora da pista. */
+function dust(g: CanvasRenderingContext2D, z: number) {
+  for (let i = 0; i < 14; i++) {
+    const t = (z / 900 + i * 0.071) % 1;
+    const side = i % 2 ? 1 : -1;
+    const size = 4 + t * 10;
+    g.fillStyle = `rgba(196,160,110,${0.8 * (1 - t)})`;
+    g.fillRect(W / 2 + side * (44 + t * 40) - size / 2, H - 12 - t * 28 - ((i * 7) % 9), size, size);
+  }
+}
+
 /** Painel inferior direito: arco de rotação, velocidade e marcha. */
 function dashboard(g: CanvasRenderingContext2D, r: Race) {
-  const cx = W - 52, cy = H - 48, level = rpm(r);
+  // com os botões sobrepostos, o painel sobe para não ficar sob os pedais
+  const overlay = matchMedia('(orientation:landscape) and (pointer:coarse)').matches;
+  const cx = W - 52, cy = overlay ? H - 128 : H - 48, level = rpm(r);
   g.fillStyle = '#10121ccc'; g.beginPath(); g.arc(cx, cy, 44, 0, 7); g.fill();
   g.lineWidth = 6;
   for (let i = 0; i < 18; i++) {
@@ -47,13 +75,35 @@ function dashboard(g: CanvasRenderingContext2D, r: Race) {
   g.fillText(`${r.manual ? 'MAN' : 'AUTO'} ${r.gear}`, cx, cy + 25);
 }
 
+function panel(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) {
+  g.fillStyle = '#10121ccc'; g.fillRect(x, y, w, h);
+}
+
+/** Cronômetro no alto, posição em destaque e voltas à direita. */
+function hud(g: CanvasRenderingContext2D, r: Race) {
+  panel(g, W / 2 - 62, 6, 124, 24);
+  panel(g, W - 100, 6, 94, 62);
+  g.textAlign = 'center'; g.fillStyle = '#fff'; g.font = 'bold 18px monospace';
+  g.fillText(formatTime(r.player.finished ?? r.time), W / 2, 24);
+  g.fillStyle = '#ffcc00'; g.font = 'bold 28px monospace';
+  g.fillText(`${position(r)}º`, W - 53, 31);
+  g.fillStyle = '#fff'; g.font = '10px monospace';
+  g.fillText(`de ${r.rivals.length + 1}`, W - 53, 42);
+  g.fillText(`VOLTA ${Math.min(LAPS, r.lapsDone + 1)}/${LAPS}`, W - 53, 53);
+  g.fillText(`MELHOR ${r.bestLap === null ? '--' : formatTime(r.bestLap).slice(1)}`, W - 53, 64);
+}
+
 function minimap(g: CanvasRenderingContext2D, r: Race) {
   outline ??= trackOutline(r.curves);
   const at = (z: number) => outline![Math.floor(z / SEG) % outline!.length];
-  const pos = ([x, y]: [number, number]): [number, number] => [10 + x * 70, 32 + y * 70];
-  g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath();
-  outline.forEach((p) => g.lineTo(...pos(p)));
-  g.closePath(); g.stroke();
+  const pos = ([x, y]: [number, number]): [number, number] => [14 + x * 70, 14 + y * 70];
+  const ys = outline.map((p) => p[1]);
+  panel(g, 6, 6, 86, Math.max(...ys) * 70 + 16);
+  for (const [color, width] of [['#000', 6], ['#fff', 3]] as const) {
+    g.strokeStyle = color; g.lineWidth = width; g.beginPath();
+    outline.forEach((p) => g.lineTo(...pos(p)));
+    g.closePath(); g.stroke();
+  }
   const dot = (z: number, color: string, size: number) => {
     const [x, y] = pos(at(z)); g.fillStyle = color; g.fillRect(x - size / 2, y - size / 2, size, size);
   };
@@ -90,9 +140,9 @@ export function render(g: CanvasRenderingContext2D, r: Race): void {
   for (let n = DRAW - 1; n >= 0; n--) {
     const { near: a, far: b, i } = segs[n];
     const alt = Math.floor(i / 3) % 2 === 0;
-    g.fillStyle = alt ? '#358a42' : '#3d9b4a'; g.fillRect(0, b.y, W, a.y - b.y + 1);
+    g.fillStyle = alt ? '#2b7a39' : '#47ad55'; g.fillRect(0, b.y, W, a.y - b.y + 1);
     quad(g, alt ? '#f4f4f4' : '#d6342c', a.x, a.y, a.w * 1.15, b.x, b.y, b.w * 1.15);
-    quad(g, alt ? '#4b4e57' : '#52555f', a.x, a.y, a.w, b.x, b.y, b.w);
+    quad(g, alt ? '#444751' : '#5a5e69', a.x, a.y, a.w, b.x, b.y, b.w);
     if (i % r.curves.length < 2) {
       for (let k = 0; k < 10; k++) {
         const t = -0.9 + k * 0.2;
@@ -105,7 +155,7 @@ export function render(g: CanvasRenderingContext2D, r: Race): void {
       const art = scenery!;
       const index = i % r.curves.length;
       const ahead = r.curves[(index + 15) % r.curves.length];
-      if (Math.abs(ahead) > 1.2 && index % 8 === 0) {
+      if (Math.abs(ahead) > 1.2 && index % 4 === 0) {
         stamp(g, ahead < 0 ? art.left : art.right, a.x - Math.sign(ahead) * a.w * 1.35, a.y, a.w * 0.3);
       } else if (index % 11 === 0) {
         const side = index % 22 === 0 ? -1 : 1;
@@ -119,13 +169,23 @@ export function render(g: CanvasRenderingContext2D, r: Race): void {
       if (lapped === n && n > 1) stamp(g, carSprite(c.color), a.x + c.x * a.w, a.y, a.w * 0.45);
     }
   }
+  speedLines(g, p.speed, p.z);
   const shake = Math.abs(p.x) > 1 && p.speed > 0 ? Math.floor(p.z / 90) % 2 * 3 : 0;
   g.imageSmoothingEnabled = false;
-  stamp(g, carSprite(p.color), W / 2, H - 8 - shake, 112);
-  g.fillStyle = '#000a'; g.fillRect(0, 0, W, 22);
-  g.fillStyle = '#fff'; g.font = '12px monospace'; g.textAlign = 'left';
-  const lap = Math.min(LAPS, Math.floor(p.z / r.length) + 1);
-  g.fillText(`POS ${position(r)}/${r.rivals.length + 1}  VOLTA ${lap}/${LAPS}  ${r.time.toFixed(1)}s`, 8, 15);
+  const moving = p.speed > 0;
+  if (Math.abs(p.x) > 1 && moving) dust(g, p.z);
+  g.save();
+  g.translate(W / 2, H - 8 - shake);
+  g.rotate(moving ? r.steer * 0.06 : 0);
+  stamp(g, carSprite(p.color), 0, 0, 112);
+  if (r.braking) {
+    // acende a barra traseira (coordenadas do sprite 64x36 ampliado para 112)
+    const k = 112 / 64;
+    g.fillStyle = '#ff2a1a66'; g.fillRect(-26 * k, -19 * k, 52 * k, 9 * k);
+    g.fillStyle = '#fff1c4'; g.fillRect(-23 * k, -16 * k, 46 * k, 2 * k);
+  }
+  g.restore();
+  hud(g, r);
   minimap(g, r);
   dashboard(g, r);
   g.fillStyle = '#fff';

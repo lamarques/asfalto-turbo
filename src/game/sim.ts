@@ -18,6 +18,8 @@ export interface Car { z: number; x: number; speed: number; color: string; finis
 export interface Race {
   player: Car; rivals: Car[]; time: number; length: number; curves: number[];
   model: CarModel; manual: boolean; gear: number; countdown: number;
+  steer: -1 | 0 | 1; braking: boolean;
+  lapsDone: number; lapStart: number; bestLap: number | null;
 }
 
 export function buildCurves(): number[] {
@@ -59,10 +61,12 @@ export function createRace(rivalCount = 19, model = MODELS[0], manual = false): 
   const colors = ['#2d7ff9', '#f5c518', '#9b4dff', '#18b36b', '#ff7a1a'];
   const rivals = Array.from({ length: rivalCount }, (_, i) =>
     car(400 + i * 300, i % 2 ? 0.5 : -0.5, colors[i % colors.length], MAX_SPEED * (0.7 + (i % 7) * 0.035)));
-  return { player: car(0, 0, model.color), rivals, time: 0, length: curves.length * SEG, curves, model, manual, gear: 1, countdown: COUNTDOWN };
+  return { player: car(0, 0, model.color), rivals, time: 0, length: curves.length * SEG, curves, model, manual, gear: 1, countdown: COUNTDOWN, steer: 0, braking: false, lapsDone: 0, lapStart: 0, bestLap: null };
 }
 
 export function step(r: Race, input: Input, dt: number): void {
+  r.steer = input.right === input.left ? 0 : input.right ? 1 : -1;
+  r.braking = input.brake;
   if (r.countdown > 0) { r.countdown = Math.max(0, r.countdown - dt); return; }
   r.time += dt;
   const p = r.player;
@@ -88,6 +92,12 @@ export function step(r: Race, input: Input, dt: number): void {
   p.x = Math.min(2, Math.max(-2, p.x));
   if (Math.abs(p.x) > 1 && p.speed > MAX_SPEED / 4) p.speed = Math.max(MAX_SPEED / 4, p.speed - MAX_SPEED * dt);
   p.z += p.speed * dt;
+  if (r.lapsDone < LAPS && p.z >= r.length * (r.lapsDone + 1)) {
+    const lapTime = r.time - r.lapStart;
+    r.bestLap = r.bestLap === null ? lapTime : Math.min(r.bestLap, lapTime);
+    r.lapStart = r.time;
+    r.lapsDone++;
+  }
   for (const c of r.rivals) {
     c.z += c.speed * dt;
     if (c.finished === null && c.z >= goal) c.finished = r.time;
@@ -95,6 +105,12 @@ export function step(r: Race, input: Input, dt: number): void {
     if (gap > 0 && gap < SEG && Math.abs(c.x - p.x) < 0.35 && p.speed > c.speed) p.speed = c.speed * 0.6;
   }
   if (p.finished === null && p.z >= goal) p.finished = r.time;
+}
+
+export function formatTime(seconds: number): string {
+  const cs = Math.floor(seconds * 100);
+  const two = (n: number) => String(n).padStart(2, '0');
+  return `${two(Math.floor(cs / 6000))}:${two(Math.floor(cs / 100) % 60)}.${two(cs % 100)}`;
 }
 
 export function position(r: Race): number {
