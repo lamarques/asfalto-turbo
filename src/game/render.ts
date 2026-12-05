@@ -58,7 +58,9 @@ function dust(g: CanvasRenderingContext2D, z: number) {
 
 /** Painel inferior direito: arco de rotação, velocidade e marcha. */
 function dashboard(g: CanvasRenderingContext2D, r: Race) {
-  const cx = W - 52, cy = H - 48, level = rpm(r);
+  // com os botões sobrepostos, o painel sobe para não ficar sob os pedais
+  const overlay = matchMedia('(orientation:landscape) and (pointer:coarse)').matches;
+  const cx = W - 52, cy = overlay ? H - 128 : H - 48, level = rpm(r);
   g.fillStyle = '#10121ccc'; g.beginPath(); g.arc(cx, cy, 44, 0, 7); g.fill();
   g.lineWidth = 6;
   for (let i = 0; i < 18; i++) {
