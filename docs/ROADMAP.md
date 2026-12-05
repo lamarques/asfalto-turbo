@@ -6,7 +6,7 @@
 - 0.4.0: sensação de velocidade e novo painel
 
 ## Próximas etapas
-1. Pistas e cenários, com relevo e trilhas por país e cultura
+1. 0.5.0: pistas e cenários ([proposta](propostas/0.5.0-pistas-e-cenarios.md))
 2. Nitro, combustível e pit stop
 3. Multiplayer online (ADR 0001)
 4. PWA offline
