@@ -51,7 +51,7 @@ $('start').onclick = () => {
   race = createRace(19, model, manual, TRACKS[trackIndex]);
   running = true; menu.hidden = true;
   $('start').blur();
-  audio.start();
+  audio.start(race.theme);
 };
 const restart = () => {
   if (running && race.player.finished !== null) { running = false; menu.hidden = false; audio.stop(); }
