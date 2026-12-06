@@ -7,15 +7,23 @@ const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // sem caracteres que se co
 const TICK = 1 / 60;
 /** depois do primeiro a chegar, quanto os outros têm para completar */
 const GRACE = 60, MAX_RACE = 600, LOBBY_LIMIT = 15 * 60;
+/** tempo que a vaga espera por quem caiu da conexão */
+export const RESUME_SECONDS = 20;
 
-export interface Client { send(message: object): void }
+/** `close` é opcional: o hub o usa para derrubar a conexão antiga quando o jogador retoma por outra. */
+export interface Client { send(message: object): void; close?(): void }
+/** Cliente de quem perdeu a conexão: descarta tudo até ele voltar. */
+const AWAY: Client = { send() {} };
 interface Member {
   client: Client; name: string; model: number; manual: boolean;
   input: Input; /** índice do carro na corrida em andamento, ou -1 */ car: number;
+  /** segredo para retomar a vaga depois de uma queda; só este jogador o recebe */ token: string;
+  /** segundos desde a queda da conexão, ou null se está conectado */ away: number | null;
 }
 interface Lobby {
   code: string; track: number; npcs: boolean; members: Member[];
   race: Room | null; names: string[]; ticks: number; firstFinish: number | null; idle: number;
+  /** mensagem `start` da corrida em andamento, reenviada a quem retoma */ begin: Record<string, unknown> | null;
 }
 
 const idleInput = (): Input => ({ left: false, right: false, gas: false, brake: false });
@@ -31,18 +39,23 @@ function randomBelow(n: number): number {
   return crypto.getRandomValues(new Uint32Array(1))[0] % n;
 }
 
-export function createHub() {
+export interface HubOptions {
+  /** quanto tempo a vaga espera por quem perdeu a conexão */ resumeSeconds?: number;
+}
+
+export function createHub({ resumeSeconds = RESUME_SECONDS }: HubOptions = {}) {
   const lobbies = new Map<string, Lobby>();
   const where = new Map<Client, Lobby>();
+  const tokens = new Map<string, { lobby: Lobby; member: Member }>();
 
   const memberOf = (lobby: Lobby, client: Client) => lobby.members.find((m) => m.client === client)!;
   const fail = (client: Client, message: string) => client.send({ t: 'error', message });
 
   function announce(lobby: Lobby) {
-    const players = lobby.members.map((m) => ({ name: m.name, model: m.model }));
+    const players = lobby.members.map((m) => ({ name: m.name, model: m.model, away: m.away !== null }));
     lobby.members.forEach((m, you) => m.client.send({
       t: 'lobby', code: lobby.code, you, host: you === 0, track: lobby.track, npcs: lobby.npcs,
-      racing: lobby.race !== null, min: MIN_PLAYERS, players,
+      racing: lobby.race !== null, min: MIN_PLAYERS, players, token: m.token,
     }));
   }
 
@@ -50,28 +63,62 @@ export function createHub() {
     return {
       client, name: cleanName(msg.name), model: isIndex(msg.model, MODELS.length) ? msg.model : 0,
       manual: msg.manual === true, input: idleInput(), car: -1,
+      token: Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join(''), away: null,
     };
   }
 
   function enter(lobby: Lobby, client: Client, msg: Record<string, unknown>) {
-    lobby.members.push(member(client, msg));
+    const joined = member(client, msg);
+    lobby.members.push(joined);
+    tokens.set(joined.token, { lobby, member: joined });
     lobby.idle = 0;
     where.set(client, lobby);
     announce(lobby);
   }
 
-  function leave(client: Client) {
-    const lobby = where.get(client);
-    if (!lobby) return;
-    where.delete(client);
-    const gone = memberOf(lobby, client);
+  function remove(lobby: Lobby, gone: Member) {
     lobby.members.splice(lobby.members.indexOf(gone), 1);
+    tokens.delete(gone.token);
     if (lobby.race && gone.car >= 0) {
       // tira o carro abandonado da pista para não travar quem vem atrás
       Object.assign(lobby.race.drivers[gone.car].player, { x: 2, z: 0, speed: 0 }); // e fica em último
     }
     if (!lobby.members.length) lobbies.delete(lobby.code);
     else announce(lobby);
+  }
+
+  function leave(client: Client) {
+    const lobby = where.get(client);
+    if (!lobby) return;
+    where.delete(client);
+    remove(lobby, memberOf(lobby, client));
+  }
+
+  /** A conexão caiu sem o jogador pedir para sair: a vaga espera `resumeSeconds` por ele. */
+  function detach(client: Client) {
+    const lobby = where.get(client);
+    if (!lobby) return;
+    where.delete(client);
+    const me = memberOf(lobby, client);
+    me.client = AWAY;
+    me.away = 0;
+    me.input = idleInput(); // sem comandos o carro apenas rola
+    announce(lobby);
+  }
+
+  /** Devolve a vaga a quem mostra o segredo recebido antes da queda. */
+  function resume(client: Client, msg: Record<string, unknown>): boolean {
+    const found = typeof msg.token === 'string' ? tokens.get(msg.token) : undefined;
+    if (!found) { fail(client, 'Sessão expirada.'); return false; }
+    const { lobby, member: me } = found;
+    leave(client);
+    if (me.client !== AWAY) { where.delete(me.client); me.client.close?.(); } // a queda ainda não tinha sido notada
+    me.client = client;
+    me.away = null;
+    where.set(client, lobby);
+    announce(lobby);
+    if (lobby.race && me.car >= 0 && lobby.begin) client.send({ ...lobby.begin, you: me.car });
+    return true;
   }
 
   function create(client: Client, msg: Record<string, unknown>) {
@@ -82,7 +129,7 @@ export function createHub() {
     while (lobbies.has(code));
     const lobby: Lobby = {
       code, track: isIndex(msg.track, TRACKS.length) ? msg.track : 0, npcs: msg.npcs !== false,
-      members: [], race: null, names: [], ticks: 0, firstFinish: null, idle: 0,
+      members: [], race: null, names: [], ticks: 0, firstFinish: null, idle: 0, begin: null,
     };
     lobbies.set(code, lobby);
     enter(lobby, client, msg);
@@ -116,7 +163,8 @@ export function createHub() {
     lobby.ticks = 0;
     lobby.firstFinish = null;
     const drivers = order.map((m) => ({ name: m.name, model: m.model, manual: m.manual }));
-    for (const m of lobby.members) m.client.send({ t: 'start', track: lobby.track, npcs: lobby.npcs, you: m.car, drivers });
+    lobby.begin = { t: 'start', track: lobby.track, npcs: lobby.npcs, drivers };
+    for (const m of lobby.members) m.client.send({ ...lobby.begin, you: m.car });
   }
 
   function snapshot(race: Room) {
@@ -134,6 +182,7 @@ export function createHub() {
       .map((d, i) => ({ car: i, name: lobby.names[i], position: roomPosition(race, i), time: d.player.finished }))
       .sort((a, b) => a.position - b.position);
     lobby.race = null;
+    lobby.begin = null;
     lobby.idle = 0;
     for (const m of lobby.members) { m.car = -1; m.client.send({ t: 'results', results }); }
     announce(lobby);
@@ -141,6 +190,7 @@ export function createHub() {
 
   return {
     leave,
+    detach,
     /** Trata uma mensagem já convertida de JSON. Devolve false em tentativa de entrada recusada. */
     receive(client: Client, msg: unknown): boolean {
       if (typeof msg !== 'object' || msg === null) return true;
@@ -149,6 +199,7 @@ export function createHub() {
       else if (m.t === 'create') create(client, m);
       else if (m.t === 'join') return join(client, m);
       else if (m.t === 'start') start(client);
+      else if (m.t === 'resume') return resume(client, m);
       else if (m.t === 'leave') leave(client);
       else {
         const lobby = where.get(client);
@@ -167,6 +218,12 @@ export function createHub() {
     /** Avança um passo de 1/60 s em todas as salas. */
     tick() {
       for (const lobby of lobbies.values()) {
+        for (const m of [...lobby.members]) {
+          if (m.away === null) continue;
+          m.away += TICK;
+          if (m.away > resumeSeconds) remove(lobby, m);
+        }
+        if (!lobbies.has(lobby.code)) continue;
         const race = lobby.race;
         if (!race) {
           lobby.idle += TICK;
