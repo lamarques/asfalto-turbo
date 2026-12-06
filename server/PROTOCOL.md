@@ -2,7 +2,7 @@
 
 | Do navegador | Campos |
 |---|---|
-| `create` | `name`, `model` (0 a 3), `manual`, `track` (0 a 2), `npcs` |
+| `create` | `name`, `model` (0 a 3), `manual`, `track` (0 a 3), `npcs` |
 | `join` | `code`, `name`, `model`, `manual` |
 | `start` | só quem criou, com 2 ou mais jogadores |
 | `input` | `left`, `right`, `gas`, `brake`; enviar quando mudar |

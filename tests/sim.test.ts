@@ -5,6 +5,16 @@ import { COUNTDOWN, LAPS, SEG, createRace, formatTime, position, shift, step, tr
 const idle = { left: false, right: false, gas: false, brake: false };
 
 describe('simulação', () => {
+  it('usa o número de voltas da pista', () => {
+    const r = createRace(0, undefined, false, TRACKS[3]);
+    expect(r.laps).toBe(5);
+    expect(createRace().laps).toBe(LAPS);
+    expect(r.length).toBeGreaterThan(createRace().length * 2);
+    r.countdown = 0;
+    r.player.z = r.length * LAPS;
+    step(r, { left: false, right: false, gas: false, brake: false }, 0.001);
+    expect(r.player.finished).toBeNull();
+  });
   it('larga em último num grid de 20', () => expect(position(createRace())).toBe(20));
   it('acelera', () => {
     const r = createRace(0);

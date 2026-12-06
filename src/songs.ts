@@ -34,6 +34,15 @@ export const SONGS: Record<Theme, Song> = {
     lead: notes(`76 . . 71 . . 74 . . . 72 . 71 . . .  77 . . 72 . . 76 . . . 74 . 72 . . .
                  79 . . 74 . . 78 . 76 . . 72 . . 71 .  69 . . 72 . . 74 . 71 . . . . . . .`),
   },
+  // inspirada no xote: compasso arrastado, zabumba no tempo e triângulo, modo mixolídio
+  sertao: {
+    step: 0.15, kick: 'x.....x.x.....x.', snare: '....x.......x...', hat: 'x.x.xxx.x.x.xxx.',
+    bassWave: 'triangle', leadWave: 'square', bassLength: 2.5, leadLength: 1.8,
+    bass: notes(`38 . . . . . 45 . 38 . . . . . 45 .  38 . . . . . 45 . 36 . . . . . 43 .
+                 43 . . . . . 50 . 43 . . . . . 50 .  36 . . . . . 43 . 38 . . . . . 45 .`),
+    lead: notes(`74 . . 69 . . 74 76 78 . . . 76 . 74 .  74 . 78 . 81 . . 78 76 . . . 72 . . .
+                 79 . . 74 . . 79 81 83 . 81 . 79 . 78 .  76 . 72 . 76 . 74 . 74 . . . . . . .`),
+  },
   // synthwave: baixo em oitavas, bumbo e caixa marcados, tom menor
   metropole: {
     step: 0.125, kick: 'x...x...x...x...', snare: '....x.......x...', hat: '..x...x...x...x.',
