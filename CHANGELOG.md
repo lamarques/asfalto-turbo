@@ -1,5 +1,9 @@
 # Changelog
 
+## Não publicado
+### Removido
+- Publicação na Locaweb por FTPS (workflow, script e documentação): o endereço definitivo será na plataforma própria
+
 ## 0.9.0 - 2026-12-05
 ### Removido
 - Opção de câmbio manual: o jogo agora é sempre automático
