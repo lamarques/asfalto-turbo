@@ -4,6 +4,7 @@ import { TRACKS } from './game/tracks';
 import { sideSprite } from './game/art';
 import { render } from './game/render';
 import { setupOnline } from './online/ui';
+import { setupPad } from './pad';
 
 const canvas = document.querySelector('canvas')!;
 const g = canvas.getContext('2d')!;
@@ -72,8 +73,9 @@ const restart = () => {
   if (running && race.player.finished !== null) { running = false; menu.hidden = false; audio.stop(); }
 };
 const gear = (delta: number) => { if (!online.shift(delta) && running && race.manual) shift(race, delta); };
-$('up').onclick = () => gear(1);
-$('down').onclick = () => gear(-1);
+// pointerdown: o "click" não dispara com outro dedo já segurando o acelerador
+$('up').addEventListener('pointerdown', () => gear(1));
+$('down').addEventListener('pointerdown', () => gear(-1));
 $('mute').onclick = () => audio.toggle();
 addEventListener('keydown', (e) => {
   if (e.repeat || e.target instanceof HTMLInputElement) return;
@@ -92,11 +94,7 @@ for (const type of ['keydown', 'keyup'] as const) {
     if (e.key === 'Enter' && type === 'keydown') restart();
   });
 }
-for (const b of document.querySelectorAll<HTMLButtonElement>('button[data-key]')) {
-  const k = b.dataset.key as keyof Input;
-  b.addEventListener('pointerdown', (e) => { e.preventDefault(); b.setPointerCapture(e.pointerId); input[k] = true; });
-  for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(t, () => { input[k] = false; });
-}
+setupPad(input);
 canvas.addEventListener('pointerdown', restart);
 addEventListener('blur', () => { input.left = input.right = input.gas = input.brake = false; });
 
