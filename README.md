@@ -13,6 +13,6 @@ npm run dev
 npm test
 npm run build
 ```
-Teclado: setas, Z/X para marchas (câmbio manual), M para o som. Celular: botões na tela. Enter reinicia a corrida.
+Teclado: setas, M para o som (câmbio automático). Celular: botões na tela. Enter reinicia a corrida.
 
 Veja [CONTRIBUTING.md](CONTRIBUTING.md), [docs/ROADMAP.md](docs/ROADMAP.md) e [docs/adr](docs/adr).

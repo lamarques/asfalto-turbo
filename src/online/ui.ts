@@ -4,8 +4,8 @@ import { socketUrl } from './net.ts';
 import { createSession, type StartMessage, type StateMessage } from './session.ts';
 
 interface Options {
-  /** carro, câmbio e pista escolhidos no menu */
-  choice(): { model: number; manual: boolean; track: number };
+  /** carro e pista escolhidos no menu */
+  choice(): { model: number; track: number };
   onStart(race: Race): void;
   onEnd(): void;
 }
@@ -27,7 +27,7 @@ export function setupOnline(options: Options) {
   const status = (text: string) => { $<HTMLElement>('status').textContent = text; };
   const showRoom = (inRoom: boolean) => { $<HTMLElement>('room').hidden = !inRoom; $<HTMLElement>('local').hidden = inRoom; };
 
-  if (!url) return { frame: () => false, shift: () => false, active: () => false };
+  if (!url) return { frame: () => false, active: () => false };
   $<HTMLElement>('online').hidden = false;
   code.value = (params.get('sala') ?? '').slice(0, 4);
   try { name.value = localStorage.getItem('apelido') ?? ''; } catch { /* sem armazenamento */ }
@@ -96,8 +96,8 @@ export function setupOnline(options: Options) {
   }
 
   const player = () => {
-    const { model, manual } = options.choice();
-    return { name: name.value, model, manual };
+    const { model } = options.choice();
+    return { name: name.value, model, manual: false };
   };
   $('create').onclick = () => open({ t: 'create', ...player(), track: options.choice().track, npcs: npcs.checked });
   $('join').onclick = () => open({ t: 'join', ...player(), code: code.value.trim() });
@@ -118,11 +118,6 @@ export function setupOnline(options: Options) {
       if (!session) return false;
       push(input);
       session.frame(input, dt, now());
-      return true;
-    },
-    shift(delta: number): boolean {
-      if (!session) return false;
-      if (session.race.manual) { session.shift(delta); send({ t: 'shift', delta }); }
       return true;
     },
   };
