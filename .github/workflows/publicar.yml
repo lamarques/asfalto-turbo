@@ -73,7 +73,7 @@ jobs:
 
       - name: Guardar relatórios
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: relatorios-seguranca
           path: |
@@ -83,7 +83,7 @@ jobs:
 
       - name: Guardar a imagem para o próximo job
         run: docker save "$IMAGEM:candidata" -o imagem.tar
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: imagem
           path: imagem.tar
@@ -97,7 +97,7 @@ jobs:
       contents: read
       packages: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: imagem
 
