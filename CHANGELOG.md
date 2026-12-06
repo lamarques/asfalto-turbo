@@ -2,6 +2,7 @@
 
 ## Não publicado
 ### Adicionado
+- Ferramenta de teste de carga (`server/carga/carga.ts`) e resultados medidos para 10, 20, 50 e 100 jogadores e para 10 minutos de partidas
 - Workflow manual `Publicar imagem`: constrói, escaneia com Trivy (SBOM CycloneDX e relatório JSON), publica no GHCR com digest e confere que o pacote continua privado
 - Reconexão automática nas corridas online: quem perde a conexão tem 20 s para voltar à mesma vaga (segredo individual, tentativas com espera crescente, aviso "reconectando" para os outros jogadores)
 - Testes do servidor com HTTP e WebSocket reais (limites, heartbeat, desligamento e SIGTERM), executados no CI
