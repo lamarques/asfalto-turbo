@@ -1,6 +1,8 @@
 # Changelog
 
-## Não publicado
+## 0.8.0 - 2026-12-05
+### Adicionado
+- Publicação do jogo na hospedagem própria por FTPS, via GitHub Actions (ver `docs/publicacao-locaweb.md`)
 ### Alterado
 - Controles de toque no estilo videogame: alavanca redonda de direção à esquerda, botões A (acelerar) e B (frear) à direita, deslizando o dedo entre eles
 ### Corrigido
