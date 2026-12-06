@@ -2,7 +2,7 @@
 
 ## Não publicado
 ### Alterado
-- Controles de toque no estilo videogame: direcional à esquerda, botões A (acelerar) e B (frear) à direita, deslizando o dedo entre eles
+- Controles de toque no estilo videogame: alavanca redonda de direção à esquerda, botões A (acelerar) e B (frear) à direita, deslizando o dedo entre eles
 ### Corrigido
 - Troca de marcha por toque enquanto outro dedo segura o acelerador
 
