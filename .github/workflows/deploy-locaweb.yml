@@ -1,0 +1,45 @@
+# Publica o jogo na hospedagem por FTPS. Configuração em docs/publicacao-locaweb.md.
+name: Deploy Locaweb
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: locaweb
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env:
+      FTP_HOST: ${{ secrets.FTP_HOST }}
+      FTP_USER: ${{ secrets.FTP_USER }}
+      LFTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+      FTP_DIR: ${{ vars.FTP_DIR || 'public_html/asfaltoturbo' }}
+    steps:
+      - name: Confere a configuração
+        id: config
+        run: |
+          if [ -n "$FTP_HOST" ] && [ -n "$FTP_USER" ] && [ -n "$LFTP_PASSWORD" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Secrets de FTP ausentes; publicação ignorada."
+          fi
+      - uses: actions/checkout@v4
+        if: steps.config.outputs.ready
+      - uses: actions/setup-node@v4
+        if: steps.config.outputs.ready
+        with: { node-version: 22, cache: npm }
+      - name: Testa e compila
+        if: steps.config.outputs.ready
+        run: |
+          npm ci
+          npm test
+          npm run build
+      - name: Envia por FTPS
+        if: steps.config.outputs.ready
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq lftp
+          bash scripts/publicar-ftp.sh
