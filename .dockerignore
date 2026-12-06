@@ -3,6 +3,7 @@
 !server/package-lock.json
 !server/server.ts
 !server/rooms.ts
+!server/static.ts
 !server/latencia.html
 !src/game/sim.ts
 !src/game/tracks.ts

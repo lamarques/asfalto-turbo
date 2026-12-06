@@ -15,7 +15,7 @@ interface LobbyMessage {
 
 export function setupOnline(options: Options) {
   const params = new URLSearchParams(location.search);
-  const url = socketUrl(params.get('servidor') ?? import.meta.env.VITE_SERVER_URL);
+  const url = socketUrl(params.get('servidor') ?? import.meta.env.VITE_SERVER_URL, location.origin);
   const $ = <T extends HTMLElement = HTMLButtonElement>(id: string) => document.getElementById(id) as T;
   const name = $<HTMLInputElement>('name'), code = $<HTMLInputElement>('code'), npcs = $<HTMLInputElement>('npcs');
   let socket: WebSocket | null = null;
