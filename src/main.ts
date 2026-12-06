@@ -1,4 +1,4 @@
-import { MODELS, createRace, rpm, shift, step, type Input } from './game/sim';
+import { MODELS, createRace, rpm, step, type Input } from './game/sim';
 import { createAudio } from './audio';
 import { TRACKS } from './game/tracks';
 import { sideSprite } from './game/art';
@@ -12,7 +12,6 @@ const input: Input = { left: false, right: false, gas: false, brake: false };
 const keys: Record<string, keyof Input> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'gas', ArrowDown: 'brake' };
 let race = createRace();
 let model = MODELS[0];
-let manual = false;
 let trackIndex = 0;
 let running = false;
 const audio = createAudio();
@@ -32,13 +31,6 @@ for (const m of MODELS) {
   };
   $('cars').append(b);
 }
-const showGears = () => { $('up').hidden = $('down').hidden = !manual; };
-$('trans').onclick = () => {
-  manual = !manual;
-  $('trans').textContent = `Câmbio: ${manual ? 'manual' : 'automático'}`;
-  showGears();
-};
-showGears();
 const showTrack = () => {
   const t = TRACKS[trackIndex];
   $('track').textContent = `Pista: ${t.name} (${t.description})`;
@@ -46,43 +38,34 @@ const showTrack = () => {
 $('track').onclick = () => {
   trackIndex = (trackIndex + 1) % TRACKS.length;
   showTrack();
-  race = createRace(19, model, manual, TRACKS[trackIndex]); // prévia no fundo do menu
+  race = createRace(19, model, false, TRACKS[trackIndex]); // prévia no fundo do menu
 };
 showTrack();
 $('start').onclick = () => {
-  race = createRace(19, model, manual, TRACKS[trackIndex]);
+  race = createRace(19, model, false, TRACKS[trackIndex]);
   running = true; menu.hidden = true;
   $('start').blur();
   audio.start(race.theme);
 };
 for (const id of ['create', 'join', 'go']) $(id).addEventListener('click', () => audio.unlock());
 const online = setupOnline({
-  choice: () => ({ model: MODELS.indexOf(model), manual, track: trackIndex }),
+  choice: () => ({ model: MODELS.indexOf(model), track: trackIndex }),
   onStart(next) {
     race = next;
-    $('up').hidden = $('down').hidden = !next.manual;
     running = true; menu.hidden = true;
     (document.activeElement as HTMLElement | null)?.blur();
     audio.start(next.theme);
   },
-  onEnd() { running = false; menu.hidden = false; showGears(); audio.stop(); },
+  onEnd() { running = false; menu.hidden = false; audio.stop(); },
 });
 const restart = () => {
   // no online a volta ao menu acontece quando o servidor encerra a corrida
   if (online.active()) return;
   if (running && race.player.finished !== null) { running = false; menu.hidden = false; audio.stop(); }
 };
-const gear = (delta: number) => { if (!online.shift(delta) && running && race.manual) shift(race, delta); };
-// pointerdown: o "click" não dispara com outro dedo já segurando o acelerador
-$('up').addEventListener('pointerdown', () => gear(1));
-$('down').addEventListener('pointerdown', () => gear(-1));
 $('mute').onclick = () => audio.toggle();
 addEventListener('keydown', (e) => {
-  if (e.repeat || e.target instanceof HTMLInputElement) return;
-  const k = e.key.toLowerCase();
-  if (k === 'x') gear(1);
-  if (k === 'z') gear(-1);
-  if (k === 'm') audio.toggle();
+  if (!e.repeat && !(e.target instanceof HTMLInputElement) && e.key.toLowerCase() === 'm') audio.toggle();
 });
 document.addEventListener('visibilitychange', () => audio.pause(document.hidden));
 
