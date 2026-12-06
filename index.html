@@ -43,10 +43,8 @@ body>nav{display:contents}
 .stick,.actions,.extra button{position:fixed;opacity:.65}
 .stick{left:calc(12px + env(safe-area-inset-left));bottom:calc(10px + env(safe-area-inset-bottom));width:116px;height:116px}
 .actions{right:calc(12px + env(safe-area-inset-right));bottom:calc(10px + env(safe-area-inset-bottom));gap:8px}
-body>nav.extra button{width:68px;bottom:calc(138px + env(safe-area-inset-bottom))}
-#down{left:calc(12px + env(safe-area-inset-left))}
-#up{left:calc(88px + env(safe-area-inset-left))}
-body>nav #mute{left:calc(12px + env(safe-area-inset-left));bottom:calc(190px + env(safe-area-inset-bottom))}
+body>nav.extra button{width:68px}
+body>nav #mute{left:calc(12px + env(safe-area-inset-left));bottom:calc(138px + env(safe-area-inset-bottom))}
 }
 </style>
 </head>
@@ -57,14 +55,13 @@ body>nav #mute{left:calc(12px + env(safe-area-inset-left));bottom:calc(190px + e
 <div class="actions"><button data-key="brake" aria-label="Frear">B</button><button data-key="gas" aria-label="Acelerar">A</button></div>
 </nav>
 <nav class="extra">
-<button id="down" aria-label="Reduzir marcha">−</button><button id="up" aria-label="Subir marcha">+</button><button id="mute" aria-label="Ligar ou desligar som">♪</button>
+<button id="mute" aria-label="Ligar ou desligar som">♪</button>
 </nav>
 <div id="menu">
 <h1>Asfalto Turbo</h1>
 <div id="local">
 <div id="cars"></div>
 <button id="track"></button>
-<button id="trans" aria-pressed="false">Câmbio: automático</button>
 <button id="start">Largar</button>
 <fieldset id="online" hidden>
 <legend>Online</legend>
@@ -83,7 +80,7 @@ body>nav #mute{left:calc(12px + env(safe-area-inset-left));bottom:calc(190px + e
 <button id="go">Largar corrida</button> <button id="invite">Copiar convite</button> <button id="quit">Sair</button>
 </div>
 <p id="status" role="status"></p>
-<small>Setas: dirigir · Z/X: marchas · M: som</small>
+<small>Setas: dirigir · M: som</small>
 </div>
 <script type="module" src="/src/main.ts"></script>
 </body>

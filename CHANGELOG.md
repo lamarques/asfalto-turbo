@@ -1,5 +1,9 @@
 # Changelog
 
+## Não publicado
+### Removido
+- Opção de câmbio manual: o jogo agora é sempre automático
+
 ## 0.8.0 - 2026-12-05
 ### Adicionado
 - Publicação do jogo na hospedagem própria por FTPS, via GitHub Actions (ver `docs/publicacao-locaweb.md`)
