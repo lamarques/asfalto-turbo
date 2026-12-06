@@ -53,17 +53,22 @@ jobs:
           image-ref: ${{ env.IMAGEM }}:candidata
           format: json
           output: vulnerabilidades.json
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          ignore-unfixed: false
           list-all-pkgs: true
           exit-code: '0'
 
-      - name: Barreira - falha com vulnerabilidade crítica ou alta já corrigível
+      # Regra da Lamarques Cloud: nenhuma HIGH ou CRITICAL conhecida, inclusive sem correção disponível
+      - name: Barreira - falha com qualquer vulnerabilidade crítica ou alta
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
         with:
           scan-type: image
           image-ref: ${{ env.IMAGEM }}:candidata
           format: table
+          scanners: vuln
           severity: CRITICAL,HIGH
-          ignore-unfixed: true
+          ignore-unfixed: false
           exit-code: '1'
 
       - name: Guardar relatórios

@@ -61,7 +61,7 @@ Sem essa variável, o servidor só aceita `https://asfalto-turbo.lamarques.cloud
 O workflow `Publicar imagem` (`.github/workflows/publicar.yml`) roda só por disparo manual, em Actions > Publicar imagem > Run workflow:
 
 1. constrói a imagem de `server/Dockerfile` e confere o usuário 65532;
-2. escaneia com o Trivy: gera o SBOM CycloneDX e o relatório JSON com todos os pacotes (guardados como artefatos) e falha se houver vulnerabilidade crítica ou alta com correção disponível;
+2. escaneia com o Trivy: gera o SBOM CycloneDX e o relatório JSON com todos os pacotes (guardados como artefatos) e falha se houver qualquer vulnerabilidade crítica ou alta, mesmo sem correção disponível (regra da plataforma);
 3. publica em `ghcr.io/lamarques/asfalto-turbo` com as tags `sha-<commit>` e, se informada, a versão; o digest aparece no resumo da execução e é ele que vai no pedido de deploy;
 4. confere que o pacote continua **privado** (leitura anônima do manifesto deve falhar). Se falhar, o workflow acusa o erro: mude a visibilidade do pacote para privado antes de qualquer deploy.
 
