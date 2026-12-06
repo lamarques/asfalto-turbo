@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.1 - 2026-12-05
+### Adicionado
+- Publicação do jogo na hospedagem própria por FTPS, via GitHub Actions (ver `docs/publicacao-locaweb.md`)
+
 ## 0.7.0 - 2026-12-05
 ### Adicionado
 - Pista Sertão do Meio-Dia: mais longa, com 5 voltas, cenário próprio e trilha inspirada no xote
