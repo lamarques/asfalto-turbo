@@ -24,6 +24,12 @@ docker compose down
 O túnel rápido serve apenas para teste. Um túnel fixo, com domínio próprio e Terraform, vem depois.
 O isolamento é entre projetos Docker; o contêiner ainda tem saída para a rede local.
 
+## Testes
+
+```bash
+cd server && npm ci && npm test   # HTTP, WebSocket, limites, desligamento e SIGTERM
+```
+
 ## Jogo servido pelo próprio servidor
 
 Com o jogo compilado na pasta `dist/` da raiz do repositório, o servidor entrega a página e o WebSocket na mesma origem, sem `?servidor=`:
@@ -36,7 +42,9 @@ cd server && npm ci && node server.ts        # http://localhost:8080
 - Os arquivos são lidos uma vez, na largada, e servidos da memória (`STATIC_DIR` muda a pasta). Sem a pasta, o servidor só fala WebSocket e a raiz mostra a página de latência.
 - `/healthz` (e `/health`) respondem `ok` para a verificação de saúde; `/latencia` é a página de teste de latência.
 - A página sai com política de segurança restrita (`Content-Security-Policy`): só carrega recursos da própria origem.
-- Com `SIGTERM` os jogadores recebem aviso de reinício e o processo encerra em meio segundo.
+- Com `SIGTERM` (ou `SIGINT`) os jogadores recebem aviso de reinício (código 1001), novas conexões são recusadas e o processo encerra em até 2 s, bem abaixo dos 30 s de tolerância da plataforma.
+- Heartbeat: ping a cada 25 s; quem não responde é derrubado.
+- Limites: veja `PROTOCOL.md`.
 
 ## Jogo hospedado em outro site
 
@@ -46,4 +54,4 @@ Para o servidor aceitar o jogo publicado em outro endereço, crie `server/.env` 
 ALLOWED_ORIGINS=https://lamarques.github.io,https://www.exemplo.com.br
 ```
 
-Sem essa variável, valem `https://lamarques.github.io` e `https://asfalto-turbo.lamarques.cloud`. Quem acessa o servidor pelo próprio endereço dele sempre é aceito. Use só protocolo e domínio, sem barra no final nem caminho. Depois rode `docker compose up -d`.
+Sem essa variável, o servidor só aceita `https://asfalto-turbo.lamarques.cloud`. O `compose.yaml` de teste amplia a lista para o GitHub Pages e liga `ALLOW_SAME_ORIGIN=1`, que também aceita quem abre a página pelo próprio endereço do servidor (o do túnel de teste, que muda a cada subida). Em produção essa opção fica desligada: comparar Host com Origin não substitui uma lista explícita. Use só protocolo e domínio, sem barra no final nem caminho. Depois rode `docker compose up -d`.

@@ -14,7 +14,7 @@ WORKDIR /app/server
 RUN echo '{"type":"module"}' > ../package.json
 COPY server/package.json server/package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
-COPY server/server.ts server/rooms.ts server/static.ts server/latencia.html ./
+COPY server/*.ts server/latencia.html ./
 COPY src/game/sim.ts src/game/tracks.ts ../src/game/
 COPY --from=jogo /app/dist ../dist
 
