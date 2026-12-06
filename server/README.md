@@ -82,3 +82,13 @@ CPU é percentual de um núcleo (o limite de 500m equivale a 50%).
 - **Estabilidade:** 20 jogadores por 10 minutos, 6 corridas completas, nenhuma queda.
 - **Memória:** quase constante em torno de 90 MB, já com o jogo em memória; o limite proposto é 192Mi e o pedido 96Mi.
 - **Limites desta medição:** não é o contêiner com `--cpus 0.5 --memory 192m`, a latência não inclui rede, e a conexão mais longa medida foi de 10 minutos (o aceite da plataforma pede 15). Repita com o digest publicado no ambiente real antes de definir a capacidade final.
+## Publicação da imagem (GHCR)
+
+O workflow `Publicar imagem` (`.github/workflows/publicar.yml`) roda só por disparo manual, em Actions > Publicar imagem > Run workflow:
+
+1. constrói a imagem de `server/Dockerfile` e confere o usuário 65532;
+2. escaneia com o Trivy: gera o SBOM CycloneDX e o relatório JSON com todos os pacotes (guardados como artefatos) e falha se houver qualquer vulnerabilidade crítica ou alta, mesmo sem correção disponível (regra da plataforma);
+3. publica em `ghcr.io/lamarques/asfalto-turbo` com as tags `sha-<commit>` e, se informada, a versão; o digest aparece no resumo da execução e é ele que vai no pedido de deploy;
+4. confere que o pacote continua **privado** (leitura anônima do manifesto deve falhar). Se falhar, o workflow acusa o erro: mude a visibilidade do pacote para privado antes de qualquer deploy.
+
+Só o job de publicação tem `packages: write`, e nenhum segredo além do `GITHUB_TOKEN` da própria execução é usado.
