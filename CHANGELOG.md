@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.0 - 2026-12-05
+### Adicionado
+- Pista Sertão do Meio-Dia: mais longa, com 5 voltas, cenário próprio e trilha inspirada no xote
+- Número de voltas definido por pista
+- O servidor pode autorizar o jogo hospedado em outro site (`ALLOWED_ORIGINS`)
+
 ## 0.6.0 - 2026-12-05
 ### Adicionado
 - Corrida online (experimental): salas com código, convite, 2 a 20 jogadores, com NPCs ou racha só entre os jogadores

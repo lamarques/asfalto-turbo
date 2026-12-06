@@ -127,3 +127,28 @@ export const building = () => sprite(40, 80, (g) => {
   for (let y = 14; y < 74; y += 9) for (let x = 6; x < 34; x += 8) box(g, (x + y * 3) % 7 < 4 ? '#ffd76a' : '#2c2f57', x, y, 4, 5);
   box(g, '#ff4fa3', 8, 1, 24, 4);
 });
+
+/** Chapadas de topo reto que se repetem na horizontal. */
+export const mesa = (color: string, top: string, height: number, seed: number) => sprite(480, height, (g) => {
+  box(g, color, 0, height - 6, 480, 6);
+  for (let x = 8, i = seed; x < 420; i++) {
+    const w = 40 + ((i * 23) % 50), h = Math.round(height * (0.45 + ((i * 31) % 55) / 100));
+    poly(g, color, [x, height, x + 10, height - h, x + w - 10, height - h, x + w, height]);
+    box(g, top, x + 10, height - h, w - 20, 3);
+    x += w + 8 + ((i * 11) % 30);
+  }
+});
+
+/** Mandacaru. */
+export const cactus = () => sprite(40, 72, (g) => {
+  const green = '#2f7d45', light = '#4fa866';
+  box(g, green, 16, 4, 8, 68); box(g, light, 18, 6, 2, 64);
+  box(g, green, 4, 22, 6, 22); box(g, green, 4, 38, 14, 6); box(g, light, 6, 24, 2, 18);
+  box(g, green, 30, 12, 6, 20); box(g, green, 22, 28, 14, 6); box(g, light, 32, 14, 2, 16);
+  box(g, '#ff6f91', 18, 2, 4, 3);
+});
+
+export const rock = () => sprite(40, 22, (g) => {
+  poly(g, '#8a5a44', [2, 22, 8, 8, 18, 2, 30, 7, 38, 22]);
+  poly(g, '#b07a5c', [8, 8, 18, 2, 22, 11, 12, 14]);
+});

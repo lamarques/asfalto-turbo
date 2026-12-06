@@ -25,7 +25,7 @@ export interface Driver {
 }
 /** Tudo que é comum a quem corre junto; rivals são os carros da máquina. */
 export interface World {
-  rivals: Car[]; time: number; length: number; curves: number[]; heights: number[]; theme: Theme; countdown: number;
+  rivals: Car[]; time: number; length: number; curves: number[]; heights: number[]; theme: Theme; countdown: number; laps: number;
 }
 /** Corrida solo. */
 export interface Race extends World, Driver {}
@@ -89,7 +89,7 @@ const driver = (player: Car, model: CarModel, manual: boolean): Driver =>
 
 function world(rivals: Car[], track: Track): World {
   const curves = buildCurves(track.parts);
-  return { rivals, time: 0, length: curves.length * SEG, curves, heights: buildHeights(curves.length, track.hills), theme: track.theme, countdown: COUNTDOWN };
+  return { rivals, time: 0, length: curves.length * SEG, curves, heights: buildHeights(curves.length, track.hills), theme: track.theme, countdown: COUNTDOWN, laps: track.laps ?? LAPS };
 }
 
 export function createRace(rivalCount = 19, model = MODELS[0], manual = false, track = TRACKS[0]): Race {
@@ -141,7 +141,7 @@ function drive(w: World, d: Driver, input: Input, dt: number): void {
   p.x = Math.min(2, Math.max(-2, p.x));
   if (Math.abs(p.x) > 1 && p.speed > MAX_SPEED / 4) p.speed = Math.max(MAX_SPEED / 4, p.speed - MAX_SPEED * dt);
   p.z += p.speed * dt;
-  if (d.lapsDone < LAPS && p.z >= w.length * (d.lapsDone + 1)) {
+  if (d.lapsDone < w.laps && p.z >= w.length * (d.lapsDone + 1)) {
     const lapTime = w.time - d.lapStart;
     d.bestLap = d.bestLap === null ? lapTime : Math.min(d.bestLap, lapTime);
     d.lapStart = w.time;
@@ -165,7 +165,7 @@ function advance(w: World, drivers: Driver[], inputs: (Input | undefined)[], dt:
   });
   if (w.countdown > 0) { w.countdown = Math.max(0, w.countdown - dt); return; }
   w.time += dt;
-  const goal = w.length * LAPS;
+  const goal = w.length * w.laps;
   drivers.forEach((d, n) => drive(w, d, inputs[n] ?? idle, dt));
   for (const c of w.rivals) {
     c.z += c.speed * dt;

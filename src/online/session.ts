@@ -1,6 +1,6 @@
 // Corrida online vista pelo navegador. Sem DOM: recebe as atualizações do servidor,
 // antecipa o próprio carro e interpola os outros.
-import { LAPS, MODELS, createRoom, shift, step, type Car, type Input, type Race } from '../game/sim.ts';
+import { MODELS, createRoom, shift, step, type Car, type Input, type Race } from '../game/sim.ts';
 import { TRACKS } from '../game/tracks.ts';
 
 export interface StartMessage {
@@ -77,7 +77,7 @@ export function createSession(start: StartMessage) {
         car.x = from[1] + (to[1] - from[1]) * t;
         // jogadores têm o tempo oficial; para os NPCs vale o momento em que cruzam a chegada
         if (humans[n]) car.finished = humans[n][7];
-        else if (car.finished === null && car.z >= race.length * LAPS) car.finished = race.time;
+        else if (car.finished === null && car.z >= race.length * race.laps) car.finished = race.time;
       });
     },
   };

@@ -1,6 +1,6 @@
-import { building, bush, carSprite, curveSign, lamp, palm, ridge, sea, skyline, umbrella, type Sprite } from './art';
+import { building, bush, cactus, carSprite, curveSign, lamp, mesa, palm, rock, ridge, sea, skyline, umbrella, type Sprite } from './art';
 import type { Theme } from './tracks';
-import { LAPS, MAX_SPEED, SEG, formatTime, position, rpm, trackOutline, type Race } from './sim';
+import { MAX_SPEED, SEG, formatTime, position, rpm, trackOutline, type Race } from './sim';
 
 const outlines = new WeakMap<number[], [number, number][]>();
 let pan = 0, lastZ = 0;
@@ -19,6 +19,12 @@ const LOOKS: Record<Theme, () => Look> = {
     sun: { color: '#fff1b0', x: 360, y: 100, r: 22 }, stars: false,
     layers: [[ridge('#7a5a9e', '#a784bd', 70, 3, 1), 0.5], [ridge('#2f6b5a', '#4d9273', 42, 5, 4), 1]],
     ground: ['#2b7a39', '#47ad55'], tall: { img: palm(), size: 0.8 }, low: { img: bush(), size: 0.5 },
+  }),
+  sertao: () => ({
+    sky: ['#2f7fd0', '#55a0dc', '#85bde4', '#b8d6e4', '#e8e2c8', '#ffe6a8'],
+    sun: { color: '#fffdf0', x: 250, y: 30, r: 20 }, stars: false,
+    layers: [[mesa('#b0705a', '#cf8f6c', 58, 3), 0.4], [mesa('#8a4a34', '#ab6240', 32, 8), 1]],
+    ground: ['#c4793c', '#d88f4a'], tall: { img: cactus(), size: 0.6 }, low: { img: rock(), size: 0.5 },
   }),
   litoral: () => ({
     sky: ['#1668c9', '#2f86d8', '#52a6e4', '#7cc2ec', '#a8dcf2', '#d8f1f6'],
@@ -125,7 +131,7 @@ function hud(g: CanvasRenderingContext2D, r: Race) {
   g.fillText(`${position(r)}º`, W - 53, 31);
   g.fillStyle = '#fff'; g.font = '10px monospace';
   g.fillText(`de ${r.rivals.length + 1}`, W - 53, 42);
-  g.fillText(`VOLTA ${Math.min(LAPS, r.lapsDone + 1)}/${LAPS}`, W - 53, 53);
+  g.fillText(`VOLTA ${Math.min(r.laps, r.lapsDone + 1)}/${r.laps}`, W - 53, 53);
   g.fillText(`MELHOR ${r.bestLap === null ? '--' : formatTime(r.bestLap).slice(1)}`, W - 53, 64);
 }
 
