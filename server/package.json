@@ -4,6 +4,11 @@
   "private": true,
   "license": "MIT",
   "type": "module",
-  "scripts": { "start": "node server.ts" },
-  "dependencies": { "ws": "^8.23.1" }
+  "scripts": {
+    "start": "node server.ts",
+    "test": "node --test \"test/*.test.ts\""
+  },
+  "dependencies": {
+    "ws": "^8.23.1"
+  }
 }

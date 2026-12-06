@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.11.0 - 2026-12-06
+### Adicionado
+- ADR 0002 com a decisão de hospedagem na Lamarques Cloud e o diagrama da aplicação
+- Ferramenta de teste de carga (`server/carga/carga.ts`) e resultados medidos para 10, 20, 50 e 100 jogadores e para 10 minutos de partidas
+- Workflow manual `Publicar imagem`: constrói, escaneia com Trivy (SBOM CycloneDX e relatório JSON), publica no GHCR com digest e confere que o pacote continua privado
+- Reconexão automática nas corridas online: quem perde a conexão tem 20 s para voltar à mesma vaga (segredo individual, tentativas com espera crescente, aviso "reconectando" para os outros jogadores)
+- Testes do servidor com HTTP e WebSocket reais (limites, heartbeat, desligamento e SIGTERM), executados no CI
+- Limites de criação de salas por conexão (10 por minuto) e no total (30 por minuto), e de novas conexões (20 por segundo)
+### Alterado
+- Imagens base do Dockerfile fixadas por digest, com rótulos OCI de origem e licença; dependabot atualiza imagens base e actions por PR para a `develop`
+- Origem do WebSocket validada só por lista explícita (padrão: `https://asfalto-turbo.lamarques.cloud`); a comparação com o Host virou opção de teste (`ALLOW_SAME_ORIGIN=1`)
+- Heartbeat do WebSocket de 15 s para 25 s
+- Servidor dividido em `app.ts` (testável), `limits.ts` e `server.ts` (entrada)
+- Desligamento espera até 2 s o fechamento das conexões em vez de sair em meio segundo
+
 ## 0.10.0 - 2026-12-06
 ### Adicionado
 - O servidor online entrega a página do jogo na mesma origem do WebSocket (`VITE_SERVER_URL=mesma-origem`), com cabeçalhos de segurança
