@@ -5,6 +5,7 @@
 - Testes do servidor com HTTP e WebSocket reais (limites, heartbeat, desligamento e SIGTERM), executados no CI
 - Limites de criação de salas por conexão (10 por minuto) e no total (30 por minuto), e de novas conexões (20 por segundo)
 ### Alterado
+- Imagens base do Dockerfile fixadas por digest, com rótulos OCI de origem e licença; dependabot atualiza imagens base e actions por PR para a `develop`
 - Origem do WebSocket validada só por lista explícita (padrão: `https://asfalto-turbo.lamarques.cloud`); a comparação com o Host virou opção de teste (`ALLOW_SAME_ORIGIN=1`)
 - Heartbeat do WebSocket de 15 s para 25 s
 - Servidor dividido em `app.ts` (testável), `limits.ts` e `server.ts` (entrada)

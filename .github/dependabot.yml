@@ -1,0 +1,13 @@
+version: 2
+updates:
+  # imagens base do servidor (tag e digest)
+  - package-ecosystem: docker
+    directory: /server
+    target-branch: develop
+    schedule: { interval: weekly }
+    commit-message: { prefix: "chore(deps)" }
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: develop
+    schedule: { interval: weekly }
+    commit-message: { prefix: "chore(deps)" }
