@@ -1,6 +1,6 @@
 # Changelog
 
-## Não publicado
+## 0.10.0 - 2026-12-06
 ### Adicionado
 - O servidor online entrega a página do jogo na mesma origem do WebSocket (`VITE_SERVER_URL=mesma-origem`), com cabeçalhos de segurança
 - `/healthz` para verificação de saúde e `/latencia` para a página de teste de latência
