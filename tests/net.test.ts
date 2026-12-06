@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SAME_ORIGIN, socketUrl } from '../src/online/net';
+import { GIVE_UP_MS, NO_RETRY, SAME_ORIGIN, backoff, socketUrl } from '../src/online/net';
 
 describe('socketUrl', () => {
   it('monta o endereço do WebSocket', () => {
@@ -15,5 +15,19 @@ describe('socketUrl', () => {
     expect(socketUrl(SAME_ORIGIN, 'https://asfalto-turbo.lamarques.cloud')).toBe('wss://asfalto-turbo.lamarques.cloud/ws');
     expect(socketUrl(SAME_ORIGIN, 'http://localhost:8080')).toBe('ws://localhost:8080/ws');
     expect(socketUrl(SAME_ORIGIN)).toBeNull();
+  });
+});
+
+describe('reconexão', () => {
+  it('espera mais a cada falha, até o teto de 8 s', () => {
+    expect([0, 1, 2, 3, 4, 5, 10].map(backoff)).toEqual([500, 1000, 2000, 4000, 8000, 8000, 8000]);
+  });
+  it('desiste depois que o servidor já teria liberado a vaga (20 s)', () => {
+    expect(GIVE_UP_MS).toBeGreaterThan(20_000);
+  });
+  it('não tenta de novo quando o servidor recusou de propósito', () => {
+    expect(NO_RETRY.has(1008)).toBe(true);
+    expect(NO_RETRY.has(1001)).toBe(false);
+    expect(NO_RETRY.has(1006)).toBe(false);
   });
 });

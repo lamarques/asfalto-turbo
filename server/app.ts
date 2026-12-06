@@ -5,7 +5,7 @@ import { createServer } from 'node:http';
 import { extname, join, relative, sep } from 'node:path';
 import { WebSocketServer } from 'ws';
 import { createLimiter } from './limits.ts';
-import { createHub, type Client } from './rooms.ts';
+import { RESUME_SECONDS, createHub, type Client } from './rooms.ts';
 import { serve, typeOf, type Asset } from './static.ts';
 
 export interface Config {
@@ -21,6 +21,8 @@ export interface Config {
   heartbeatMs: number;
   messagesPerSecond: number;
   connectionsPerSecond: number;
+  /** quanto tempo a vaga espera por quem perdeu a conexão */
+  resumeSeconds: number;
 }
 
 const MAX_FAILED_JOINS = 5;
@@ -42,10 +44,10 @@ function loadAssets(dir: string): Map<string, Asset> {
 
 export function createApp(options: Partial<Config> & Pick<Config, 'origins'>) {
   const config: Config = {
-    port: 0, sameOrigin: false, maxClients: 60, heartbeatMs: 25_000, messagesPerSecond: 60, connectionsPerSecond: 20,
+    port: 0, sameOrigin: false, maxClients: 60, heartbeatMs: 25_000, messagesPerSecond: 60, connectionsPerSecond: 20, resumeSeconds: RESUME_SECONDS,
     ...options,
   };
-  const hub = createHub();
+  const hub = createHub({ resumeSeconds: config.resumeSeconds });
   const assets = config.staticDir ? loadAssets(config.staticDir) : new Map<string, Asset>();
   const page = readFileSync(new URL('./latencia.html', import.meta.url));
   // limites globais: valem para todos, pois atrás do proxy ainda não há IP de cliente confiável
@@ -90,6 +92,7 @@ export function createApp(options: Partial<Config> & Pick<Config, 'origins'>) {
     const roomActions = createLimiter(ROOM_ACTIONS_PER_MINUTE, 60_000);
     const reset = setInterval(() => { count = 0; }, 1000);
     const client: Client = {
+      close() { socket.close(4000, 'substituída por nova conexão'); },
       send(message) {
         // conexão lenta perde atualizações em vez de acumular memória
         if (socket.readyState === socket.OPEN && socket.bufferedAmount < 65536) socket.send(JSON.stringify(message));
@@ -102,7 +105,7 @@ export function createApp(options: Partial<Config> & Pick<Config, 'origins'>) {
       let message: unknown;
       try { message = JSON.parse(String(data)); } catch { return socket.close(1007, 'mensagem inválida'); }
       const type = typeof message === 'object' && message !== null ? (message as { t?: unknown }).t : undefined;
-      if (type === 'create' || type === 'join') {
+      if (type === 'create' || type === 'join' || type === 'resume') {
         // quem fica criando e entrando em salas em ciclo é derrubado
         if (!roomActions.allow()) return socket.close(1008, 'limite de salas');
         if (type === 'create' && !creations.allow()) return client.send({ t: 'error', message: 'Muitas salas criadas agora. Tente em instantes.' });
@@ -111,7 +114,7 @@ export function createApp(options: Partial<Config> & Pick<Config, 'origins'>) {
       if (!hub.receive(client, message) && ++failedJoins >= MAX_FAILED_JOINS) socket.close(1008, 'muitas tentativas');
     });
     socket.on('error', () => socket.terminate());
-    socket.on('close', () => { clearInterval(reset); hub.leave(client); });
+    socket.on('close', () => { clearInterval(reset); hub.detach(client); });
   });
 
   // derruba conexões que pararam de responder

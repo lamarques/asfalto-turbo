@@ -2,6 +2,7 @@
 
 ## Não publicado
 ### Adicionado
+- Reconexão automática nas corridas online: quem perde a conexão tem 20 s para voltar à mesma vaga (segredo individual, tentativas com espera crescente, aviso "reconectando" para os outros jogadores)
 - Testes do servidor com HTTP e WebSocket reais (limites, heartbeat, desligamento e SIGTERM), executados no CI
 - Limites de criação de salas por conexão (10 por minuto) e no total (30 por minuto), e de novas conexões (20 por segundo)
 ### Alterado

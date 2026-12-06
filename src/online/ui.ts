@@ -1,6 +1,6 @@
 // Menu, sala e resultados da corrida online.
 import type { Input, Race } from '../game/sim.ts';
-import { socketUrl } from './net.ts';
+import { GIVE_UP_MS, NO_RETRY, backoff, socketUrl } from './net.ts';
 import { createSession, type StartMessage, type StateMessage } from './session.ts';
 
 interface Options {
@@ -10,7 +10,7 @@ interface Options {
   onEnd(): void;
 }
 interface LobbyMessage {
-  code: string; you: number; host: boolean; npcs: boolean; racing: boolean; min: number; players: { name: string }[];
+  code: string; you: number; host: boolean; npcs: boolean; racing: boolean; min: number; players: { name: string; away?: boolean }[]; token?: string;
 }
 
 export function setupOnline(options: Options) {
@@ -21,6 +21,9 @@ export function setupOnline(options: Options) {
   let socket: WebSocket | null = null;
   let session: ReturnType<typeof createSession> | null = null;
   let rtt = 0.1, sent = '', results = '', pinger: ReturnType<typeof setInterval> | undefined;
+  // reconexão: o segredo vem do servidor e devolve a vaga a quem perdeu a conexão
+  let token = '', lostAt: number | null = null, attempts = 0, resuming = false;
+  let retry: ReturnType<typeof setTimeout> | undefined;
 
   const now = () => performance.now() / 1000;
   const send = (message: object) => { if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message)); };
@@ -34,6 +37,12 @@ export function setupOnline(options: Options) {
 
   function close(reason: string) {
     clearInterval(pinger);
+    clearTimeout(retry);
+    retry = undefined;
+    token = '';
+    lostAt = null;
+    attempts = 0;
+    resuming = false;
     const old = socket;
     socket = null;
     old?.close();
@@ -44,21 +53,47 @@ export function setupOnline(options: Options) {
     if (racing) options.onEnd();
   }
 
-  function open(message: object) {
-    try { localStorage.setItem('apelido', name.value); } catch { /* sem armazenamento */ }
-    if (socket) return send(message);
-    status('Conectando...');
+  /** Conexão caiu: com a corrida (ou a sala) guardada, tenta voltar em vez de largar o jogador. */
+  function lose() {
+    socket = null;
+    clearInterval(pinger);
+    lostAt ??= now() * 1000;
+    if (now() * 1000 - lostAt > GIVE_UP_MS) return close('Conexão com o servidor perdida.');
+    status(`Reconectando... (tentativa ${attempts + 1})`);
+    retry = setTimeout(() => {
+      retry = undefined;
+      resuming = true;
+      connect({ t: 'resume', token });
+    }, backoff(attempts++));
+  }
+
+  function connect(first: object) {
     const ws = new WebSocket(url!);
     socket = ws;
     const ping = () => send({ t: 'ping', n: now() });
-    ws.onopen = () => { ping(); pinger = setInterval(ping, 2000); send(message); };
-    ws.onclose = () => { if (socket === ws) close('Conexão com o servidor perdida.'); };
+    ws.onopen = () => { ping(); pinger = setInterval(ping, 2000); send(first); };
+    ws.onclose = (e) => {
+      if (socket !== ws) return;
+      if (!token || NO_RETRY.has(e.code)) close('Conexão com o servidor perdida.');
+      else lose();
+    };
     ws.onmessage = (e) => handle(JSON.parse(e.data));
+  }
+
+  function open(message: object) {
+    try { localStorage.setItem('apelido', name.value); } catch { /* sem armazenamento */ }
+    if (retry !== undefined || resuming) return; // já tentando voltar para a sala
+    if (socket) return send(message);
+    status('Conectando...');
+    connect(message);
   }
 
   function handle(m: { t: string } & Record<string, unknown>) {
     if (m.t === 'pong') rtt = Math.min(0.4, now() - (m.n as number));
-    else if (m.t === 'error') status(m.message as string);
+    else if (m.t === 'error') {
+      if (resuming) close(`${m.message as string} Volte ao menu e entre de novo.`); // a vaga não existe mais
+      else status(m.message as string);
+    }
     else if (m.t === 'lobby') lobby(m as unknown as LobbyMessage);
     else if (m.t === 'start') {
       session = createSession(m as unknown as StartMessage);
@@ -74,11 +109,14 @@ export function setupOnline(options: Options) {
   }
 
   function lobby(m: LobbyMessage) {
+    if (m.token) token = m.token;
+    // voltamos: a conexão já está de pé
+    lostAt = null; attempts = 0; resuming = false;
     showRoom(true);
     $<HTMLElement>('roomcode').textContent = m.code;
     $<HTMLElement>('players').replaceChildren(...m.players.map((p, i) => {
       const item = document.createElement('li');
-      item.textContent = `${p.name}${i === m.you ? ' (você)' : ''}`;
+      item.textContent = `${p.name}${i === m.you ? ' (você)' : ''}${p.away ? ' (reconectando)' : ''}`;
       return item;
     }));
     $<HTMLElement>('mode').textContent = m.npcs ? 'NPCs completam o grid' : 'Racha: só os jogadores';

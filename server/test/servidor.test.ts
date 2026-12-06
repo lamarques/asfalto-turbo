@@ -122,6 +122,104 @@ describe('partida pelo WebSocket', () => {
   });
 });
 
+describe('reconexão', () => {
+  /** Duas conexões na corrida; devolve a de Bia já largada, e o que a Ana viu. */
+  async function race(extra: Record<string, unknown> = {}) {
+    const { url } = await start(extra);
+    const a = connect(url), b = connect(url);
+    await Promise.all([a.opened, b.opened]);
+    a.send({ t: 'create', name: 'Ana', model: 0, track: 0, npcs: false });
+    const lobby = await a.next('lobby');
+    b.send({ t: 'join', code: lobby.code, name: 'Bia', model: 1 });
+    const joined = await b.next('lobby');
+    a.send({ t: 'start' });
+    const [first] = await Promise.all([b.next('start'), a.next('start')]);
+    return { url, a, b, token: joined.token as string, you: first.you as number };
+  }
+
+  it('entrega a cada jogador só o próprio segredo', async () => {
+    const { a, b, token } = await race();
+    const mine = (await a.next('lobby')).token;
+    assert.match(token, /^[0-9a-f]{32}$/);
+    assert.notEqual(mine, token);
+    a.ws.close(); b.ws.close();
+  });
+
+  it('devolve a vaga e a largada a quem volta dentro do prazo', async () => {
+    const { url, a, b, token, you } = await race();
+    b.ws.terminate();
+    await b.closed;
+    const back = connect(url);
+    await back.opened;
+    back.send({ t: 'resume', token });
+    const again = await back.next('start');
+    assert.equal(again.you, you);
+    assert.equal(again.drivers.length, 2);
+    await back.next('state');
+    // a Ana vê Bia de volta, sem marca de ausência
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    const last = a.inbox.filter((m) => m.t === 'lobby').at(-1)!;
+    assert.deepEqual(last.players.map((p: Message) => p.away), [false, false]);
+    a.ws.close(); back.ws.close();
+  });
+
+  it('marca o jogador como ausente enquanto a vaga espera', async () => {
+    const { a, b } = await race();
+    b.ws.terminate();
+    await b.closed;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    const last = a.inbox.filter((m) => m.t === 'lobby').at(-1)!;
+    assert.deepEqual(last.players.map((p: Message) => p.away), [false, true]);
+    a.ws.close();
+  });
+
+  it('retoma por uma nova conexão mesmo se a antiga ainda não caiu', async () => {
+    const { url, a, b, token } = await race();
+    const back = connect(url);
+    await back.opened;
+    back.send({ t: 'resume', token });
+    await back.next('start');
+    assert.equal((await b.closed).code, 4000);
+    a.ws.close(); back.ws.close();
+  });
+
+  it('recusa segredo desconhecido e fecha quem insiste', async () => {
+    const { url } = await start();
+    const c = connect(url);
+    await c.opened;
+    c.send({ t: 'resume', token: 'x'.repeat(32) });
+    assert.equal((await c.next('error')).message, 'Sessão expirada.');
+    for (let i = 0; i < 6; i++) c.send({ t: 'resume', token: String(i) });
+    assert.equal((await c.closed).code, 1008);
+  });
+
+  it('libera a vaga depois do prazo e invalida o segredo', async () => {
+    const { url, a, b, token } = await race({ resumeSeconds: 0.2 });
+    b.ws.terminate();
+    await b.closed;
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    const last = a.inbox.filter((m) => m.t === 'lobby').at(-1)!;
+    assert.equal(last.players.length, 1);
+    const late = connect(url);
+    await late.opened;
+    late.send({ t: 'resume', token });
+    assert.equal((await late.next('error')).message, 'Sessão expirada.');
+    a.ws.close(); late.ws.close();
+  });
+
+  it('quem sai de propósito perde a vaga na hora', async () => {
+    const { url, a, b, token } = await race();
+    b.send({ t: 'leave' });
+    b.ws.close();
+    await b.closed;
+    const late = connect(url);
+    await late.opened;
+    late.send({ t: 'resume', token });
+    assert.equal((await late.next('error')).message, 'Sessão expirada.');
+    a.ws.close(); late.ws.close();
+  });
+});
+
 describe('limites', () => {
   it('fecha mensagem grande demais (1009) e JSON inválido (1007)', async () => {
     const { url } = await start();
