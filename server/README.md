@@ -55,3 +55,14 @@ ALLOWED_ORIGINS=https://lamarques.github.io,https://www.exemplo.com.br
 ```
 
 Sem essa variável, o servidor só aceita `https://asfalto-turbo.lamarques.cloud`. O `compose.yaml` de teste amplia a lista para o GitHub Pages e liga `ALLOW_SAME_ORIGIN=1`, que também aceita quem abre a página pelo próprio endereço do servidor (o do túnel de teste, que muda a cada subida). Em produção essa opção fica desligada: comparar Host com Origin não substitui uma lista explícita. Use só protocolo e domínio, sem barra no final nem caminho. Depois rode `docker compose up -d`.
+
+## Publicação da imagem (GHCR)
+
+O workflow `Publicar imagem` (`.github/workflows/publicar.yml`) roda só por disparo manual, em Actions > Publicar imagem > Run workflow:
+
+1. constrói a imagem de `server/Dockerfile` e confere o usuário 65532;
+2. escaneia com o Trivy: gera o SBOM CycloneDX e o relatório JSON com todos os pacotes (guardados como artefatos) e falha se houver vulnerabilidade crítica ou alta com correção disponível;
+3. publica em `ghcr.io/lamarques/asfalto-turbo` com as tags `sha-<commit>` e, se informada, a versão; o digest aparece no resumo da execução e é ele que vai no pedido de deploy;
+4. confere que o pacote continua **privado** (leitura anônima do manifesto deve falhar). Se falhar, o workflow acusa o erro: mude a visibilidade do pacote para privado antes de qualquer deploy.
+
+Só o job de publicação tem `packages: write`, e nenhum segredo além do `GITHUB_TOKEN` da própria execução é usado.

@@ -1,0 +1,150 @@
+# Publica a imagem do servidor no GHCR, por disparo manual (Actions > Publicar imagem > Run workflow).
+# Fluxo: construir -> escanear (Trivy) -> publicar. Só o último job tem permissão de escrita em pacotes.
+name: Publicar imagem
+
+on:
+  workflow_dispatch:
+    inputs:
+      versao:
+        description: 'Tag de versão opcional, por exemplo 0.11.0 (a tag sha-<commit> sempre é criada)'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publicar-imagem
+  cancel-in-progress: false
+
+env:
+  IMAGEM: ghcr.io/lamarques/asfalto-turbo
+
+jobs:
+  construir:
+    name: Construir e escanear
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Construir a imagem
+        run: docker build -f server/Dockerfile -t "$IMAGEM:candidata" .
+
+      - name: Conferir usuário sem privilégios
+        run: |
+          user=$(docker inspect --format '{{.Config.User}}' "$IMAGEM:candidata")
+          test "$user" = "65532:65532" || { echo "usuário inesperado: $user"; exit 1; }
+
+      # trivy-action v0.36.0 (commit fixado); a própria action já fixa suas dependências
+      - name: SBOM (CycloneDX)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        with:
+          scan-type: image
+          image-ref: ${{ env.IMAGEM }}:candidata
+          format: cyclonedx
+          output: sbom.cdx.json
+
+      - name: Relatório de vulnerabilidades (JSON, todos os pacotes)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        with:
+          scan-type: image
+          image-ref: ${{ env.IMAGEM }}:candidata
+          format: json
+          output: vulnerabilidades.json
+          list-all-pkgs: true
+          exit-code: '0'
+
+      - name: Barreira - falha com vulnerabilidade crítica ou alta já corrigível
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        with:
+          scan-type: image
+          image-ref: ${{ env.IMAGEM }}:candidata
+          format: table
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: '1'
+
+      - name: Guardar relatórios
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: relatorios-seguranca
+          path: |
+            sbom.cdx.json
+            vulnerabilidades.json
+          if-no-files-found: warn
+
+      - name: Guardar a imagem para o próximo job
+        run: docker save "$IMAGEM:candidata" -o imagem.tar
+      - uses: actions/upload-artifact@v4
+        with:
+          name: imagem
+          path: imagem.tar
+          retention-days: 1
+
+  publicar:
+    name: Publicar no GHCR
+    needs: construir
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: imagem
+
+      - name: Carregar a imagem escaneada
+        run: docker load -i imagem.tar
+
+      - name: Entrar no GHCR
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          USUARIO: ${{ github.actor }}
+        run: echo "$TOKEN" | docker login ghcr.io -u "$USUARIO" --password-stdin
+
+      - name: Publicar e registrar o digest
+        env:
+          VERSAO: ${{ inputs.versao }}
+          COMMIT: ${{ github.sha }}
+        run: |
+          set -eu
+          tags="sha-${COMMIT::7}"
+          if [ -n "$VERSAO" ]; then
+            case "$VERSAO" in *[!0-9A-Za-z._-]*) echo "versão inválida"; exit 1;; esac
+            tags="$tags $VERSAO"
+          fi
+          for tag in $tags; do
+            docker tag "$IMAGEM:candidata" "$IMAGEM:$tag"
+            docker push "$IMAGEM:$tag"
+          done
+          digest=$(docker inspect --format '{{index .RepoDigests 0}}' "$IMAGEM:sha-${COMMIT::7}")
+          echo "DIGEST=${digest#*@}" >> "$GITHUB_ENV"
+          {
+            echo "### Imagem publicada"
+            echo
+            echo "Referência por digest, para o pedido de deploy:"
+            echo
+            echo '```'
+            echo "$digest"
+            echo '```'
+            echo
+            echo "Tags: $tags"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # O pacote precisa continuar privado: sem credenciais, o manifesto não pode ser lido.
+      - name: Conferir que o pacote NÃO é público
+        run: |
+          set -eu
+          token=$(curl -fsS "https://ghcr.io/token?service=ghcr.io&scope=repository:lamarques/asfalto-turbo:pull" | jq -r '.token // empty')
+          status=$(curl -s -o /dev/null -w '%{http_code}' \
+            -H "Authorization: Bearer $token" \
+            -H 'Accept: application/vnd.oci.image.index.v1+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json' \
+            "https://ghcr.io/v2/lamarques/asfalto-turbo/manifests/$DIGEST")
+          echo "leitura anônima do manifesto: HTTP $status"
+          if [ "$status" = "200" ]; then
+            echo "::error::O pacote está PÚBLICO. Mude a visibilidade para privado em github.com/users/lamarques/packages/container/asfalto-turbo/settings antes de qualquer deploy."
+            exit 1
+          fi
