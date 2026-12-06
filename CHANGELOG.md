@@ -1,5 +1,11 @@
 # Changelog
 
+## Não publicado
+### Alterado
+- Controles de toque no estilo videogame: alavanca redonda de direção à esquerda, botões A (acelerar) e B (frear) à direita, deslizando o dedo entre eles
+### Corrigido
+- Troca de marcha por toque enquanto outro dedo segura o acelerador
+
 ## 0.7.0 - 2026-12-05
 ### Adicionado
 - Pista Sertão do Meio-Dia: mais longa, com 5 voltas, cenário próprio e trilha inspirada no xote
