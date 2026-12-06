@@ -15,7 +15,7 @@ docker compose up -d --build
 docker compose logs tunnel | grep trycloudflare.com   # endereço temporário
 ```
 
-Abrir o endereço mostra a página de latência (`/latencia`). Para atualizar: `git pull` e repita o `up`. Para parar e remover só este projeto:
+Abrir o endereço mostra o jogo, já com o menu online; `/latencia` mostra a página de teste de latência. Para atualizar: `git pull` e repita o `up`. Para parar e remover só este projeto:
 
 ```bash
 docker compose down

@@ -6,6 +6,7 @@
 - `/healthz` para verificação de saúde e `/latencia` para a página de teste de latência
 - Aviso de reinício aos jogadores ao desligar o servidor
 ### Alterado
+- Imagem do servidor em três etapas, com o jogo compilado dentro, base sem shell, usuário 65532 e sistema de arquivos somente leitura; o CI a sobe com os controles da plataforma (sem privilégios, 64 MB, sem rede)
 - Origem padrão aceita pelo servidor inclui `https://asfalto-turbo.lamarques.cloud`
 ### Removido
 - Publicação na Locaweb por FTPS (workflow, script e documentação): o endereço definitivo será na plataforma própria

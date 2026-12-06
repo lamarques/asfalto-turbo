@@ -19,15 +19,38 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Sobe o servidor e confere a saúde
-        working-directory: server
+      - name: Constrói a imagem
+        run: docker build -f server/Dockerfile -t asfalto-turbo:ci .
+      - name: Confere o usuário da imagem
+        run: test "$(docker image inspect -f '{{.Config.User}}' asfalto-turbo:ci)" = "65532:65532"
+      - name: Sobe com os controles da plataforma (somente leitura, sem privilégios, pouca memória)
         run: |
-          docker compose up -d --build game
+          docker run -d --name jogo --platform linux/amd64 \
+            --user 65532:65532 --read-only --cap-drop ALL --security-opt no-new-privileges:true \
+            --memory 64m --cpus 0.1 -p 127.0.0.1:18080:8080 asfalto-turbo:ci
           for i in $(seq 1 30); do
-            docker compose exec -T game wget -qO- http://127.0.0.1:8080/health && exit 0
+            curl -fsS --max-time 3 http://127.0.0.1:18080/healthz && break
+            sleep 1
+            [ "$i" = 30 ] && { docker logs jogo; exit 1; }
+          done
+          echo
+          page=$(curl -fsS http://127.0.0.1:18080/)
+          grep -q '<canvas' <<<"$page"
+          headers=$(curl -fsSI http://127.0.0.1:18080/)
+          grep -qi '^content-security-policy:' <<<"$headers"
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:18080/%2e%2e/server.ts)" = 404
+          docker top jogo -eo uid,comm | awk 'NR>1 && $1 != 65532 { bad=1 } END { exit bad }'
+      - name: Funciona sem rede (saúde medida de dentro do contêiner)
+        run: |
+          docker rm -f jogo
+          docker run -d --name sem-rede --network none --user 65532:65532 --read-only --cap-drop ALL \
+            --security-opt no-new-privileges:true --memory 64m --cpus 0.1 \
+            --health-interval 2s --health-start-period 2s asfalto-turbo:ci
+          for i in $(seq 1 30); do
+            [ "$(docker inspect -f '{{.State.Health.Status}}' sem-rede)" = healthy ] && exit 0
             sleep 1
           done
-          docker compose logs game; exit 1
+          docker logs sem-rede; exit 1
       - name: Valida o compose completo
         working-directory: server
         run: docker compose config --quiet
