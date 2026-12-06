@@ -1,0 +1,15 @@
+name: tmp-digests
+on:
+  push:
+    branches: [tmp/resolver-digests]
+permissions:
+  contents: read
+jobs:
+  digests:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          for img in node:24-alpine gcr.io/distroless/nodejs24-debian13:nonroot; do
+            echo "DIGEST $img $(docker buildx imagetools inspect "$img" --format '{{.Manifest.Digest}}')"
+            docker buildx imagetools inspect "$img" | grep -E '^(Name|MediaType|Platform)' | head -12
+          done
