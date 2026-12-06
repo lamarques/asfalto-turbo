@@ -19,3 +19,19 @@
 | `pong`, `error` | `n`; `message` |
 
 A corrida termina quando todos chegam, 60 s depois do primeiro ou após 10 minutos.
+
+## Limites e códigos de fechamento
+
+| Limite | Valor | Ao passar |
+|---|---|---|
+| Clientes simultâneos | 60 | conexão recusada (503) |
+| Novas conexões | 20 por segundo, no total | recusada (429) |
+| Origem | lista explícita | recusada (403) |
+| Tamanho da mensagem | 256 bytes | fecha com 1009 |
+| Mensagens por conexão | 60 por segundo | fecha com 1008 |
+| `create` e `join` por conexão | 10 por minuto | fecha com 1008 |
+| Salas criadas no total | 30 por minuto | `error` |
+| Códigos de sala errados | 5 por conexão | fecha com 1008 |
+| Salas / jogadores por sala | 10 / 20 | `error` |
+
+Outros códigos: 1007 (JSON inválido) e 1001 (servidor reiniciando). O servidor envia ping WebSocket a cada 25 s e derruba quem não responde.

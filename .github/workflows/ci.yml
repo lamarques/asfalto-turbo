@@ -19,6 +19,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: server/package-lock.json }
+      - name: Testes do servidor (HTTP, WebSocket, limites, SIGTERM)
+        working-directory: server
+        run: |
+          npm ci
+          npm test
       - name: Constrói a imagem
         run: docker build -f server/Dockerfile -t asfalto-turbo:ci .
       - name: Confere o usuário da imagem
