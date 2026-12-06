@@ -1,6 +1,12 @@
 # Changelog
 
 ## Não publicado
+### Adicionado
+- O servidor online entrega a página do jogo na mesma origem do WebSocket (`VITE_SERVER_URL=mesma-origem`), com cabeçalhos de segurança
+- `/healthz` para verificação de saúde e `/latencia` para a página de teste de latência
+- Aviso de reinício aos jogadores ao desligar o servidor
+### Alterado
+- Origem padrão aceita pelo servidor inclui `https://asfalto-turbo.lamarques.cloud`
 ### Removido
 - Publicação na Locaweb por FTPS (workflow, script e documentação): o endereço definitivo será na plataforma própria
 
