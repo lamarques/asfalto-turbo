@@ -15,7 +15,7 @@ docker compose up -d --build
 docker compose logs tunnel | grep trycloudflare.com   # endereço temporário
 ```
 
-Abrir o endereço mostra a página de latência. Para atualizar: `git pull` e repita o `up`. Para parar e remover só este projeto:
+Abrir o endereço mostra o jogo, já com o menu online; `/latencia` mostra a página de teste de latência. Para atualizar: `git pull` e repita o `up`. Para parar e remover só este projeto:
 
 ```bash
 docker compose down
@@ -23,6 +23,20 @@ docker compose down
 
 O túnel rápido serve apenas para teste. Um túnel fixo, com domínio próprio e Terraform, vem depois.
 O isolamento é entre projetos Docker; o contêiner ainda tem saída para a rede local.
+
+## Jogo servido pelo próprio servidor
+
+Com o jogo compilado na pasta `dist/` da raiz do repositório, o servidor entrega a página e o WebSocket na mesma origem, sem `?servidor=`:
+
+```bash
+VITE_SERVER_URL=mesma-origem npm run build   # na raiz do repositório
+cd server && npm ci && node server.ts        # http://localhost:8080
+```
+
+- Os arquivos são lidos uma vez, na largada, e servidos da memória (`STATIC_DIR` muda a pasta). Sem a pasta, o servidor só fala WebSocket e a raiz mostra a página de latência.
+- `/healthz` (e `/health`) respondem `ok` para a verificação de saúde; `/latencia` é a página de teste de latência.
+- A página sai com política de segurança restrita (`Content-Security-Policy`): só carrega recursos da própria origem.
+- Com `SIGTERM` os jogadores recebem aviso de reinício e o processo encerra em meio segundo.
 
 ## Jogo hospedado em outro site
 
@@ -32,4 +46,4 @@ Para o servidor aceitar o jogo publicado em outro endereço, crie `server/.env` 
 ALLOWED_ORIGINS=https://lamarques.github.io,https://www.exemplo.com.br
 ```
 
-Use só protocolo e domínio, sem barra no final nem caminho. Depois rode `docker compose up -d`.
+Sem essa variável, valem `https://lamarques.github.io` e `https://asfalto-turbo.lamarques.cloud`. Quem acessa o servidor pelo próprio endereço dele sempre é aceito. Use só protocolo e domínio, sem barra no final nem caminho. Depois rode `docker compose up -d`.

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.10.0 - 2026-12-06
+### Adicionado
+- O servidor online entrega a página do jogo na mesma origem do WebSocket (`VITE_SERVER_URL=mesma-origem`), com cabeçalhos de segurança
+- `/healthz` para verificação de saúde e `/latencia` para a página de teste de latência
+- Aviso de reinício aos jogadores ao desligar o servidor
+### Alterado
+- Imagem do servidor em três etapas, com o jogo compilado dentro, base sem shell, usuário 65532 e sistema de arquivos somente leitura; o CI a sobe com os controles da plataforma (sem privilégios, 64 MB, sem rede)
+- Origem padrão aceita pelo servidor inclui `https://asfalto-turbo.lamarques.cloud`
+### Removido
+- Publicação na Locaweb por FTPS (workflow, script e documentação): o endereço definitivo será na plataforma própria
+
 ## 0.9.0 - 2026-12-05
 ### Removido
 - Opção de câmbio manual: o jogo agora é sempre automático

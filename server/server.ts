@@ -1,19 +1,43 @@
 // Servidor das corridas online: HTTP, WebSocket e o relógio das salas.
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
+import { extname, join, relative, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { createHub, type Client } from './rooms.ts';
+import { serve, typeOf, type Asset } from './static.ts';
 
 const PORT = Number(process.env.PORT ?? 8080);
-const ORIGINS = (process.env.ALLOWED_ORIGINS ?? 'https://lamarques.github.io').split(',');
+const ORIGINS = (process.env.ALLOWED_ORIGINS ?? 'https://lamarques.github.io,https://asfalto-turbo.lamarques.cloud').split(',');
+// jogo compilado (npm run build); servido pela mesma origem do WebSocket
+const DIST = process.env.STATIC_DIR ?? fileURLToPath(new URL('../dist', import.meta.url));
 const MAX_CLIENTS = 60, MAX_PER_SECOND = 60, MAX_FAILED_JOINS = 5;
 const hub = createHub();
 const page = readFileSync(new URL('./latencia.html', import.meta.url));
 
+/** Lê a pasta do jogo uma única vez, na largada; sem a pasta, o servidor só fala WebSocket. */
+function loadAssets(dir: string): Map<string, Asset> {
+  const assets = new Map<string, Asset>();
+  const walk = (folder: string) => {
+    for (const entry of readdirSync(folder, { withFileTypes: true })) {
+      const path = join(folder, entry.name);
+      if (entry.isDirectory()) walk(path);
+      else if (entry.isFile()) assets.set('/' + relative(dir, path).split(sep).join('/'), { body: readFileSync(path), type: typeOf(extname(path)) });
+    }
+  };
+  try { walk(dir); } catch { /* sem pasta do jogo */ }
+  return assets;
+}
+const assets = loadAssets(DIST);
+
 const http = createServer((req, res) => {
-  if (req.url === '/health') return void res.end('ok');
-  if (req.url !== '/') return void res.writeHead(404).end();
-  res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(page);
+  if (req.url === '/health' || req.url === '/healthz') return void res.end('ok');
+  if (serve(assets, req, res)) return;
+  // página de teste de latência; sem o jogo compilado ela também atende a raiz
+  if (req.url === '/latencia' || (req.url === '/' && !assets.has('/index.html'))) {
+    return void res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(page);
+  }
+  res.writeHead(404).end();
 });
 
 /** Aceita as origens configuradas e a própria página de teste. */
@@ -73,5 +97,13 @@ setInterval(() => {
   for (; pending >= 1 / 60; pending -= 1 / 60) hub.tick();
 }, 1000 / 60);
 
-http.listen(PORT, () => console.log(`ouvindo na porta ${PORT}`));
-process.on('SIGTERM', () => process.exit(0));
+http.listen(PORT, () => console.log(`ouvindo na porta ${PORT} (${assets.size} arquivos do jogo)`));
+
+// desligamento: avisa os jogadores e sai logo depois
+function shutdown() {
+  for (const socket of wss.clients) socket.close(1001, 'servidor reiniciando');
+  http.close();
+  setTimeout(() => process.exit(0), 500);
+}
+process.on('SIGTERM', shutdown);
+process.on('SIGINT', shutdown);

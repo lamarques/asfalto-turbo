@@ -9,7 +9,7 @@ services:
     restart: unless-stopped
     environment:
       # sites que podem conectar, separados por vírgula; defina em server/.env
-      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-https://lamarques.github.io}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-https://lamarques.github.io,https://asfalto-turbo.lamarques.cloud}
     read_only: true
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
