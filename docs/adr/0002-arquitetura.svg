@@ -14,6 +14,6 @@
     <text x="180" y="181" font-size="12" font-weight="bold" text-anchor="middle">Asfalto Turbo · Node.js 24 (uma réplica)</text>
     <text x="180" y="198" font-size="10" text-anchor="middle">GET /  e  /assets/*  → jogo, da memória</text>
     <text x="180" y="212" font-size="10" text-anchor="middle">/ws → salas e simulação (src/game/sim.ts)</text>
-    <text x="180" y="226" font-size="10" text-anchor="middle">/healthz → ok · UID 65532 · sistema de arquivos somente leitura</text>
+    <text x="180" y="226" font-size="10" text-anchor="middle">/healthz → ok · UID 65532 · somente leitura</text>
   </g>
 </svg>
