@@ -1,0 +1,170 @@
+# Escaneia a imagem JÁ PUBLICADA no GHCR, puxando-a pelo digest (sem reconstruir nada).
+# Gera o relatório Trivy (JSON), o SBOM CycloneDX e o inventário (sistema, Node.js e ws) como artefatos.
+# Não publica, não retagueia e não altera a visibilidade do pacote: só lê (packages: read).
+name: Escanear imagem publicada
+
+on:
+  workflow_dispatch:
+    inputs:
+      digest:
+        description: 'Digest da imagem publicada, por exemplo sha256:29367732...'
+        required: true
+        type: string
+  workflow_call:
+    inputs:
+      digest:
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  packages: read
+
+env:
+  IMAGEM: ghcr.io/lamarques/asfalto-turbo
+
+jobs:
+  escanear:
+    name: Escanear pelo digest
+    runs-on: ubuntu-latest
+    env:
+      DIGEST: ${{ inputs.digest }}
+    steps:
+      - name: Validar o digest
+        run: |
+          case "$DIGEST" in
+            sha256:*) ;;
+            *) echo "::error::digest deve começar com sha256:"; exit 1;;
+          esac
+          hex="${DIGEST#sha256:}"
+          if [ "${#hex}" -ne 64 ] || [ -n "$(printf '%s' "$hex" | tr -d '0-9a-f')" ]; then
+            echo "::error::digest inválido"; exit 1
+          fi
+
+      - name: Entrar no GHCR (somente leitura)
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          USUARIO: ${{ github.actor }}
+        run: echo "$TOKEN" | docker login ghcr.io -u "$USUARIO" --password-stdin
+
+      - name: Puxar pelo digest e confirmar o que foi baixado
+        run: |
+          set -eu
+          docker pull "$IMAGEM@$DIGEST"
+          docker image inspect "$IMAGEM@$DIGEST" --format '{{.Architecture}}/{{.Os}} usuário={{.Config.User}} id={{.Id}}' | tee plataforma.txt
+          test "$(docker image inspect "$IMAGEM@$DIGEST" --format '{{.Architecture}}/{{.Os}}')" = "amd64/linux"
+          {
+            echo "### Imagem escaneada"
+            echo
+            echo '```'
+            echo "$IMAGEM@$DIGEST"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # trivy-action v0.36.0 (commit fixado). A imagem é lida do registro, pelo digest.
+      - name: SBOM (CycloneDX) da imagem publicada
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        env:
+          TRIVY_IMAGE_SRC: remote
+          TRIVY_USERNAME: ${{ github.actor }}
+          TRIVY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          scan-type: image
+          image-ref: ghcr.io/lamarques/asfalto-turbo@${{ inputs.digest }}
+          format: cyclonedx
+          output: sbom.cdx.json
+
+      - name: Relatório de vulnerabilidades da imagem publicada (JSON, todos os pacotes)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        env:
+          TRIVY_IMAGE_SRC: remote
+          TRIVY_USERNAME: ${{ github.actor }}
+          TRIVY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          scan-type: image
+          image-ref: ghcr.io/lamarques/asfalto-turbo@${{ inputs.digest }}
+          format: json
+          output: vulnerabilidades.json
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          ignore-unfixed: false
+          list-all-pkgs: true
+          exit-code: '0'
+
+      - name: Inventário (sistema, Node.js e ws)
+        run: |
+          set -eu
+          ref="$IMAGEM@$DIGEST"
+          # o distroless não tem shell: o Node.js da própria imagem informa as versões
+          node_versions=$(docker run --rm --network none --entrypoint /nodejs/bin/node "$ref" -p "JSON.stringify(process.versions)")
+          ws_version=$(docker run --rm --network none --entrypoint /nodejs/bin/node "$ref" -p "require('ws/package.json').version")
+          export NODE_VERSIONS="$node_versions" WS_VERSION="$ws_version"
+          id=$(docker create "$ref")
+          docker cp "$id:/etc/os-release" os-release.txt
+          docker rm "$id" > /dev/null
+          python3 - <<'PY'
+          import json, os
+          os_release = dict(l.rstrip().split('=', 1) for l in open('os-release.txt') if '=' in l)
+          vuln = json.load(open('vulnerabilidades.json'))
+          meta = vuln.get('Metadata', {})
+          inv = {
+              'imagem': os.environ['IMAGEM'] + '@' + os.environ['DIGEST'],
+              'sistema': {'os-release': {k: os_release.get(k, '').strip('"') for k in ('PRETTY_NAME', 'VERSION_ID', 'ID')},
+                          'detectado_pelo_trivy': meta.get('OS')},
+              'nodejs': json.loads(os.environ['NODE_VERSIONS']),
+              'ws': os.environ['WS_VERSION'],
+              'trivy_alvos': [
+                  {'alvo': r.get('Target'), 'classe': r.get('Class'), 'tipo': r.get('Type'),
+                   'pacotes': len(r.get('Packages') or []), 'vulnerabilidades_high_critical': len(r.get('Vulnerabilities') or [])}
+                  for r in vuln.get('Results', [])
+              ],
+          }
+          ws_pkgs = [p for r in vuln.get('Results', []) for p in (r.get('Packages') or []) if p.get('Name') == 'ws']
+          inv['ws_visto_pelo_trivy'] = [p.get('Version') for p in ws_pkgs]
+          inv['nodejs_visto_pelo_trivy'] = any(
+              p.get('Name') in ('node', 'nodejs') for r in vuln.get('Results', []) for p in (r.get('Packages') or []))
+          json.dump(inv, open('inventario.json', 'w'), indent=2, ensure_ascii=False)
+          print(json.dumps(inv, indent=2, ensure_ascii=False))
+          PY
+
+      - name: Resumo do inventário
+        run: |
+          {
+            echo "### Inventário"
+            echo
+            echo '```json'
+            cat inventario.json
+            echo
+            echo '```'
+            echo
+            echo "O Trivy cobre os pacotes do sistema e as dependências npm (ws). O Node.js da imagem vem do distroless, não de um pacote do sistema: a versão acima vem do próprio binário e deve ser conferida contra os avisos de segurança do Node.js, porque o scanner pode não vê-la."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Guardar relatórios
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: relatorios-imagem-publicada
+          path: |
+            sbom.cdx.json
+            vulnerabilidades.json
+            inventario.json
+            plataforma.txt
+            os-release.txt
+          if-no-files-found: warn
+
+      # Regra da Lamarques Cloud: nenhuma HIGH ou CRITICAL, inclusive sem correção disponível
+      - name: Barreira - falha com qualquer vulnerabilidade crítica ou alta
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        env:
+          TRIVY_IMAGE_SRC: remote
+          TRIVY_USERNAME: ${{ github.actor }}
+          TRIVY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          scan-type: image
+          image-ref: ghcr.io/lamarques/asfalto-turbo@${{ inputs.digest }}
+          format: table
+          scanners: vuln
+          severity: CRITICAL,HIGH
+          ignore-unfixed: false
+          exit-code: '1'
