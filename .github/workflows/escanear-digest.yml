@@ -100,7 +100,8 @@ jobs:
           ws_version=$(docker run --rm --network none --entrypoint /nodejs/bin/node "$ref" -p "require('ws/package.json').version")
           export NODE_VERSIONS="$node_versions" WS_VERSION="$ws_version"
           id=$(docker create "$ref")
-          docker cp "$id:/etc/os-release" os-release.txt
+          # /etc/os-release é um link simbólico relativo; o docker cp não o copia, então lemos o arquivo de destino
+          docker cp "$id:/usr/lib/os-release" os-release.txt
           docker rm "$id" > /dev/null
           python3 - <<'PY'
           import json, os
