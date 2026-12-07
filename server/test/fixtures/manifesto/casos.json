@@ -1,0 +1,117 @@
+[
+ {
+  "nome": "válido canônico",
+  "json": "{\"version\":1,\"repository\":\"lamarques/asfalto-turbo\",\"application\":\"asfalto-turbo\",\"commit\":\"8187037b24fa7dff915f425c65cdb0c20cf31640\",\"tag\":\"0.11.2\",\"digest\":\"sha256:29367732460432e4e6528241f3ceb096bb71fb9f7b9ed76816cfac35a651301d\",\"run_id\":47725824111,\"evidence\":{\"ci_run_id\":47706215416,\"scan_artifact_id\":1001,\"provenance_artifact_id\":1002}}",
+  "valido": true
+ },
+ {
+  "nome": "válido com espaços e quebra de linha finais",
+  "json": "{\"version\":1,\"repository\":\"lamarques/asfalto-turbo\",\"application\":\"asfalto-turbo\",\"commit\":\"8187037b24fa7dff915f425c65cdb0c20cf31640\",\"tag\":\"0.11.2\",\"digest\":\"sha256:29367732460432e4e6528241f3ceb096bb71fb9f7b9ed76816cfac35a651301d\",\"run_id\":47725824111,\"evidence\":{\"ci_run_id\":47706215416,\"scan_artifact_id\":1001,\"provenance_artifact_id\":1002}}\n",
+  "valido": true
+ },
+ {
+  "nome": "tag com 9 dígitos por componente",
+  "json": "{\"version\":1,\"repository\":\"lamarques/asfalto-turbo\",\"application\":\"asfalto-turbo\",\"commit\":\"8187037b24fa7dff915f425c65cdb0c20cf31640\",\"tag\":\"999999999.999999999.999999999\",\"digest\":\"sha256:29367732460432e4e6528241f3ceb096bb71fb9f7b9ed76816cfac35a651301d\",\"run_id\":47725824111,\"evidence\":{\"ci_run_id\":47706215416,\"scan_artifact_id\":1001,\"provenance_artifact_id\":1002}}",
+  "valido": true
+ },
+ {
+  "nome": "tag com 10 dígitos em um componente",
+  "json": "{\"version\":1,\"repository\":\"lamarques/asfalto-turbo\",\"application\":\"asfalto-turbo\",\"commit\":\"8187037b24fa7dff915f425c65cdb0c20cf31640\",\"tag\":\"1000000000.0.0\",\"digest\":\"sha256:29367732460432e4e6528241f3ceb096bb71fb9f7b9ed76816cfac35a651301d\",\"run_id\":47725824111,\"evidence\":{\"ci_run_id\":47706215416,\"scan_artifact_id\":1001,\"provenance_artifact_id\":1002}}",
+  "valido": false
+ },
+ {
+  "nome": "run_id no máximo seguro",
+  "json": "{\"version\":1,\"repository\":\"lamarques/asfalto-turbo\",\"application\":\"asfalto-turbo\",\"commit\":\"8187037b24fa7dff915f425c65cdb0c20cf31640\",\"tag\":\"0.11.2\",\"digest\":\"sha256:29367732460432e4e6528241f3ceb096bb71fb9f7b9ed76816cfac35a651301d\",\"run_id\":9007199254740991,\"evidence\":{\"ci_run_id\":47706215416,\"scan_artifact_id\":1001,\"provenance_artifact_id\":1002}}",
+  "valido": true
+ },
+ {
+  "nome": "run_id acima do máximo seguro",
+  "json": "{\"version\":1,\"repository\":\"lamarques/asfalto-turbo\",\"application\":\"asfalto-turbo\",\"commit\":\"8187037b24fa7dff915f425c65cdb0c20cf31640\",\"tag\":\"0.11.2\",\"digest\":\"sha256:29367732460432e4e6528241f3ceb096bb71fb9f7b9ed76816cfac35a651301d\",\"run_id\":9007199254740992,\"evidence\":{\"ci_run_id\":47706215416,\"scan_artifact_id\":1001,\"provenance_artifact_id\":1002}}",
+  "valido": false
+ },
+ {
+  "nome": "run_id muito acima do máximo seguro",
+  "json": "{\"version\":1,\"repository\":\"lamarques/asfalto-turbo\",\"application\":\"asfalto-turbo\",\"commit\":\"8187037b24fa7dff915f425c65cdb0c20cf31640\",\"tag\":\"0.11.2\",\"digest\":\"sha256:29367732460432e4e6528241f3ceb096bb71fb9f7b9ed76816cfac35a651301d\",\"run_id\":123456789012345678901234567890,\"evidence\":{\"ci_run_id\":47706215416,\"scan_artifact_id\":1001,\"provenance_artifact_id\":1002}}",
+  "valido": false
+ },
+ {
+  "nome": "run_id com fração",
+  "json": "{\"version\":1,\"repository\":\"lamarques/asfalto-turbo\",\"application\":\"asfalto-turbo\",\"commit\":\"8187037b24fa7dff915f425c65cdb0c20cf31640\",\"tag\":\"0.11.2\",\"digest\":\"sha256:29367732460432e4e6528241f3ceb096bb71fb9f7b9ed76816cfac35a651301d\",\"run_id\":1.5,\"evidence\":{\"ci_run_id\":47706215416,\"scan_artifact_id\":1001,\"provenance_artifact_id\":1002}}",
+  "valido": false
+ },
+ {
+  "nome": "run_id com expoente",
+  "json": "{\"version\":1,\"repository\":\"lamarques/asfalto-turbo\",\"application\":\"asfalto-turbo\",\"commit\":\"8187037b24fa7dff915f425c65cdb0c20cf31640\",\"tag\":\"0.11.2\",\"digest\":\"sha256:29367732460432e4e6528241f3ceb096bb71fb9f7b9ed76816cfac35a651301d\",\"run_id\":1e3,\"evidence\":{\"ci_run_id\":47706215416,\"scan_artifact_id\":1001,\"provenance_artifact_id\":1002}}",
+  "valido": false
+ },
+ {
+  "nome": "run_id com fração inteira",
+  "json": "{\"version\":1,\"repository\":\"lamarques/asfalto-turbo\",\"application\":\"asfalto-turbo\",\"commit\":\"8187037b24fa7dff915f425c65cdb0c20cf31640\",\"tag\":\"0.11.2\",\"digest\":\"sha256:29367732460432e4e6528241f3ceb096bb71fb9f7b9ed76816cfac35a651301d\",\"run_id\":1.0,\"evidence\":{\"ci_run_id\":47706215416,\"scan_artifact_id\":1001,\"provenance_artifact_id\":1002}}",
+  "valido": false
+ },
+ {
+  "nome": "run_id com zero à esquerda",
+  "json": "{\"version\":1,\"repository\":\"lamarques/asfalto-turbo\",\"application\":\"asfalto-turbo\",\"commit\":\"8187037b24fa7dff915f425c65cdb0c20cf31640\",\"tag\":\"0.11.2\",\"digest\":\"sha256:29367732460432e4e6528241f3ceb096bb71fb9f7b9ed76816cfac35a651301d\",\"run_id\":0123,\"evidence\":{\"ci_run_id\":47706215416,\"scan_artifact_id\":1001,\"provenance_artifact_id\":1002}}",
+  "valido": false
+ },
+ {
+  "nome": "run_id negativo zero",
+  "json": "{\"version\":1,\"repository\":\"lamarques/asfalto-turbo\",\"application\":\"asfalto-turbo\",\"commit\":\"8187037b24fa7dff915f425c65cdb0c20cf31640\",\"tag\":\"0.11.2\",\"digest\":\"sha256:29367732460432e4e6528241f3ceb096bb71fb9f7b9ed76816cfac35a651301d\",\"run_id\":-0,\"evidence\":{\"ci_run_id\":47706215416,\"scan_artifact_id\":1001,\"provenance_artifact_id\":1002}}",
+  "valido": false
+ },
+ {
+  "nome": "scan_artifact_id acima do máximo seguro",
+  "json": "{\"version\":1,\"repository\":\"lamarques/asfalto-turbo\",\"application\":\"asfalto-turbo\",\"commit\":\"8187037b24fa7dff915f425c65cdb0c20cf31640\",\"tag\":\"0.11.2\",\"digest\":\"sha256:29367732460432e4e6528241f3ceb096bb71fb9f7b9ed76816cfac35a651301d\",\"run_id\":47725824111,\"evidence\":{\"ci_run_id\":47706215416,\"scan_artifact_id\":9007199254740993,\"provenance_artifact_id\":1002}}",
+  "valido": false
+ },
+ {
+  "nome": "chave duplicada na raiz",
+  "json": "{\"version\":1,\"repository\":\"lamarques/asfalto-turbo\",\"application\":\"asfalto-turbo\",\"commit\":\"8187037b24fa7dff915f425c65cdb0c20cf31640\",\"tag\":\"0.11.2\",\"digest\":\"sha256:29367732460432e4e6528241f3ceb096bb71fb9f7b9ed76816cfac35a651301d\",\"run_id\":47725824111,\"evidence\":{\"ci_run_id\":47706215416,\"scan_artifact_id\":1001,\"provenance_artifact_id\":1002},\"tag\":\"0.11.3\"}",
+  "valido": false
+ },
+ {
+  "nome": "chave duplicada em evidence",
+  "json": "{\"version\":1,\"repository\":\"lamarques/asfalto-turbo\",\"application\":\"asfalto-turbo\",\"commit\":\"8187037b24fa7dff915f425c65cdb0c20cf31640\",\"tag\":\"0.11.2\",\"digest\":\"sha256:29367732460432e4e6528241f3ceb096bb71fb9f7b9ed76816cfac35a651301d\",\"run_id\":47725824111,\"evidence\":{\"ci_run_id\":47706215416,\"scan_artifact_id\":1001,\"provenance_artifact_id\":1002,\"ci_run_id\":9}}",
+  "valido": false
+ },
+ {
+  "nome": "chave duplicada com escape unicode",
+  "json": "{\"version\":1,\"repository\":\"lamarques/asfalto-turbo\",\"application\":\"asfalto-turbo\",\"commit\":\"8187037b24fa7dff915f425c65cdb0c20cf31640\",\"tag\":\"0.11.2\",\"digest\":\"sha256:29367732460432e4e6528241f3ceb096bb71fb9f7b9ed76816cfac35a651301d\",\"run_id\":47725824111,\"evidence\":{\"ci_run_id\":47706215416,\"scan_artifact_id\":1001,\"provenance_artifact_id\":1002},\"\\u0074ag\":\"0.11.3\"}",
+  "valido": false
+ },
+ {
+  "nome": "conteúdo depois do valor",
+  "json": "{\"version\":1,\"repository\":\"lamarques/asfalto-turbo\",\"application\":\"asfalto-turbo\",\"commit\":\"8187037b24fa7dff915f425c65cdb0c20cf31640\",\"tag\":\"0.11.2\",\"digest\":\"sha256:29367732460432e4e6528241f3ceb096bb71fb9f7b9ed76816cfac35a651301d\",\"run_id\":47725824111,\"evidence\":{\"ci_run_id\":47706215416,\"scan_artifact_id\":1001,\"provenance_artifact_id\":1002}} {}",
+  "valido": false
+ },
+ {
+  "nome": "duas raízes",
+  "json": "{\"version\":1,\"repository\":\"lamarques/asfalto-turbo\",\"application\":\"asfalto-turbo\",\"commit\":\"8187037b24fa7dff915f425c65cdb0c20cf31640\",\"tag\":\"0.11.2\",\"digest\":\"sha256:29367732460432e4e6528241f3ceb096bb71fb9f7b9ed76816cfac35a651301d\",\"run_id\":47725824111,\"evidence\":{\"ci_run_id\":47706215416,\"scan_artifact_id\":1001,\"provenance_artifact_id\":1002}}{\"version\":1,\"repository\":\"lamarques/asfalto-turbo\",\"application\":\"asfalto-turbo\",\"commit\":\"8187037b24fa7dff915f425c65cdb0c20cf31640\",\"tag\":\"0.11.2\",\"digest\":\"sha256:29367732460432e4e6528241f3ceb096bb71fb9f7b9ed76816cfac35a651301d\",\"run_id\":47725824111,\"evidence\":{\"ci_run_id\":47706215416,\"scan_artifact_id\":1001,\"provenance_artifact_id\":1002}}",
+  "valido": false
+ },
+ {
+  "nome": "vírgula sobrando",
+  "json": "{\"version\":1,\"repository\":\"lamarques/asfalto-turbo\",\"application\":\"asfalto-turbo\",\"commit\":\"8187037b24fa7dff915f425c65cdb0c20cf31640\",\"tag\":\"0.11.2\",\"digest\":\"sha256:29367732460432e4e6528241f3ceb096bb71fb9f7b9ed76816cfac35a651301d\",\"run_id\":47725824111,\"evidence\":{\"ci_run_id\":47706215416,\"scan_artifact_id\":1001,\"provenance_artifact_id\":1002},}",
+  "valido": false
+ },
+ {
+  "nome": "valor nulo",
+  "json": "null",
+  "valido": false
+ },
+ {
+  "nome": "lista",
+  "json": "[]",
+  "valido": false
+ },
+ {
+  "nome": "texto simples",
+  "json": "\"x\"",
+  "valido": false
+ },
+ {
+  "nome": "objeto vazio",
+  "json": "{}",
+  "valido": false
+ }
+]

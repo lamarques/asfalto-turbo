@@ -50,8 +50,8 @@ export function validar(objeto: unknown): Manifesto {
   if (objeto.application !== APLICACAO) throw new ManifestoInvalido(`application deve ser ${APLICACAO}`)
   if (typeof objeto.commit !== 'string' || !/^[0-9a-f]{40}$/.test(objeto.commit))
     throw new ManifestoInvalido('commit deve ser o SHA completo (40 hexadecimais minúsculos)')
-  if (typeof objeto.tag !== 'string' || !/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(objeto.tag))
-    throw new ManifestoInvalido('tag deve ser uma versão estável de 3 componentes, por exemplo 0.11.2')
+  if (typeof objeto.tag !== 'string' || !/^(0|[1-9]\d{0,8})\.(0|[1-9]\d{0,8})\.(0|[1-9]\d{0,8})$/.test(objeto.tag))
+    throw new ManifestoInvalido('tag deve ser uma versão estável de 3 componentes de até 9 dígitos, por exemplo 0.11.2')
   if (typeof objeto.digest !== 'string' || !/^sha256:[0-9a-f]{64}$/.test(objeto.digest))
     throw new ManifestoInvalido('digest deve ser sha256: seguido de 64 hexadecimais minúsculos')
   if (!inteiroPositivo(objeto.run_id)) throw new ManifestoInvalido('run_id deve ser um inteiro positivo')
@@ -61,25 +61,124 @@ export function validar(objeto: unknown): Manifesto {
   for (const campo of CAMPOS_EVIDENCIA) {
     if (!inteiroPositivo(evidencia[campo])) throw new ManifestoInvalido(`evidence.${campo} deve ser um inteiro positivo`)
   }
-  return objeto as unknown as Manifesto
+  // Cópia em objetos simples: o leitor estrito usa objetos sem protótipo.
+  return {
+    version: 1,
+    repository: REPOSITORIO,
+    application: APLICACAO,
+    commit: objeto.commit,
+    tag: objeto.tag,
+    digest: objeto.digest,
+    run_id: objeto.run_id,
+    evidence: {
+      ci_run_id: evidencia.ci_run_id as number,
+      scan_artifact_id: evidencia.scan_artifact_id as number,
+      provenance_artifact_id: evidencia.provenance_artifact_id as number,
+    },
+  }
 }
 
-/** Interpreta o texto do arquivo (JSON UTF-8, até 4096 bytes) e valida. */
+/** Marca um número que não é inteiro canônico dentro do intervalo seguro; a validação o recusa. */
+const NUMERO_INVALIDO = Symbol('numero-invalido')
+
+/**
+ * Leitor JSON estrito: recusa chaves duplicadas em qualquer objeto, números que não sejam inteiros
+ * canônicos e seguros (sem fração, expoente, zero à esquerda, "-0" ou acima de Number.MAX_SAFE_INTEGER)
+ * e qualquer conteúdo depois do valor. JSON.parse aceita duplicatas e perde precisão, por isso não é usado.
+ */
+function lerJsonEstrito(texto: string): unknown {
+  let i = 0
+  const falha = (motivo: string): never => {
+    throw new ManifestoInvalido(`JSON inválido: ${motivo}`)
+  }
+  const espaco = () => {
+    while (i < texto.length && ' \t\n\r'.includes(texto[i])) i++
+  }
+  const literal = (palavra: string, valor: unknown) => {
+    if (!texto.startsWith(palavra, i)) falha(`token inesperado na posição ${i}`)
+    i += palavra.length
+    return valor
+  }
+  const cadeia = (): string => {
+    const inicio = i
+    i++
+    while (i < texto.length && texto[i] !== '"') {
+      if (texto.charCodeAt(i) < 0x20) falha('caractere de controle em texto')
+      i += texto[i] === '\\' ? 2 : 1
+    }
+    if (i >= texto.length) falha('texto não terminado')
+    i++
+    try {
+      return JSON.parse(texto.slice(inicio, i))
+    } catch {
+      return falha('texto inválido')
+    }
+  }
+  const numero = (): unknown => {
+    const m = /^-?\d+(\.\d+)?([eE][+-]?\d+)?/.exec(texto.slice(i))
+    if (!m) return falha(`token inesperado na posição ${i}`)
+    i += m[0].length
+    if (!/^(0|[1-9]\d*)$/.test(m[0])) return NUMERO_INVALIDO
+    return BigInt(m[0]) <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(m[0]) : NUMERO_INVALIDO
+  }
+  const valor = (): unknown => {
+    espaco()
+    const c = texto[i]
+    if (c === '{') {
+      i++
+      const objeto: Record<string, unknown> = Object.create(null)
+      espaco()
+      if (texto[i] === '}') return (i++, objeto)
+      for (;;) {
+        espaco()
+        if (texto[i] !== '"') falha(`chave esperada na posição ${i}`)
+        const chave = cadeia()
+        if (chave in objeto) falha(`chave duplicada: ${chave}`)
+        espaco()
+        if (texto[i++] !== ':') falha('":" esperado')
+        objeto[chave] = valor()
+        espaco()
+        if (texto[i] === ',') { i++; continue }
+        if (texto[i] === '}') return (i++, objeto)
+        falha(`"," ou "}" esperado na posição ${i}`)
+      }
+    }
+    if (c === '[') {
+      i++
+      const lista: unknown[] = []
+      espaco()
+      if (texto[i] === ']') return (i++, lista)
+      for (;;) {
+        lista.push(valor())
+        espaco()
+        if (texto[i] === ',') { i++; continue }
+        if (texto[i] === ']') return (i++, lista)
+        falha(`"," ou "]" esperado na posição ${i}`)
+      }
+    }
+    if (c === '"') return cadeia()
+    if (c === 't') return literal('true', true)
+    if (c === 'f') return literal('false', false)
+    if (c === 'n') return literal('null', null)
+    return numero()
+  }
+  const resultado = valor()
+  espaco()
+  if (i !== texto.length) falha('conteúdo depois do valor')
+  return resultado
+}
+
+/** Interpreta o texto do arquivo (JSON UTF-8 sem BOM, até 4096 bytes) e valida. */
 export function lerManifesto(bytes: Uint8Array): Manifesto {
   if (bytes.byteLength > LIMITE_BYTES) throw new ManifestoInvalido(`manifesto maior que ${LIMITE_BYTES} bytes`)
+  if (bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) throw new ManifestoInvalido('o manifesto não pode ter BOM UTF-8')
   let texto: string
   try {
-    texto = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+    texto = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes)
   } catch {
     throw new ManifestoInvalido('o manifesto não é UTF-8 válido')
   }
-  let objeto: unknown
-  try {
-    objeto = JSON.parse(texto)
-  } catch {
-    throw new ManifestoInvalido('o manifesto não é JSON válido')
-  }
-  return validar(objeto)
+  return validar(lerJsonEstrito(texto))
 }
 
 export interface Entrada {

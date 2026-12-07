@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { gerar, lerManifesto, ManifestoInvalido, validar, LIMITE_BYTES } from '../release/manifesto.ts'
@@ -109,8 +109,10 @@ const ambiente = (extra: Record<string, string>, saida: string) => ({
   ...extra,
 })
 
+const pastaNova = () => join(mkdtempSync(join(tmpdir(), 'manifesto-')), 'saida')
+
 test('a CLI grava somente release-manifest.json, idêntico ao gerador', () => {
-  const saida = mkdtempSync(join(tmpdir(), 'manifesto-'))
+  const saida = pastaNova()
   const r = spawnSync(process.execPath, [cli], { env: ambiente({}, saida), encoding: 'utf8' })
   assert.equal(r.status, 0, r.stderr)
   assert.deepEqual(readdirSync(saida), ['release-manifest.json'])
@@ -119,9 +121,69 @@ test('a CLI grava somente release-manifest.json, idêntico ao gerador', () => {
 
 test('a CLI falha sem gravar nada quando uma entrada é inválida ou falta', () => {
   for (const extra of [{ DIGEST: 'sha256:curto' }, { CI_RUN_ID: 'abc' }, { SCAN_ARTIFACT_ID: '' }, { TAG: '1.0' }]) {
-    const saida = mkdtempSync(join(tmpdir(), 'manifesto-'))
+    const saida = pastaNova()
     const r = spawnSync(process.execPath, [cli], { env: ambiente(extra, saida), encoding: 'utf8' })
     assert.equal(r.status, 1)
-    assert.deepEqual(readdirSync(saida), [])
+    assert.equal(existsSync(saida), false, 'nada deve ser criado quando a entrada é inválida')
   }
+})
+
+test('a CLI recusa pasta de saída pré-existente e não toca em manifesto antigo', () => {
+  const saida = pastaNova()
+  mkdirSync(saida)
+  writeFileSync(join(saida, 'release-manifest.json'), 'manifesto antigo')
+  const r = spawnSync(process.execPath, [cli], { env: ambiente({}, saida), encoding: 'utf8' })
+  assert.equal(r.status, 1)
+  assert.match(r.stderr, /pasta nova/)
+  assert.equal(readFileSync(join(saida, 'release-manifest.json'), 'utf8'), 'manifesto antigo')
+})
+
+test('a CLI recusa saída que já existe como arquivo', () => {
+  const saida = pastaNova()
+  writeFileSync(saida, 'arquivo')
+  const r = spawnSync(process.execPath, [cli], { env: ambiente({}, saida), encoding: 'utf8' })
+  assert.equal(r.status, 1)
+  assert.equal(readFileSync(saida, 'utf8'), 'arquivo')
+})
+
+test('a CLI recusa SAIDA vazia', () => {
+  const r = spawnSync(process.execPath, [cli], { env: ambiente({ SAIDA: '' }, ''), encoding: 'utf8' })
+  assert.equal(r.status, 1)
+})
+
+// Fixtures de paridade: o mesmo arquivo pode ser executado pelo validador da plataforma para comparar os resultados.
+const casos: { nome: string; json: string; valido: boolean }[] = JSON.parse(
+  readFileSync(join(import.meta.dirname, 'fixtures', 'manifesto', 'casos.json'), 'utf8'),
+)
+for (const caso of casos) {
+  test(`paridade: ${caso.nome}`, () => {
+    const bytes = new TextEncoder().encode(caso.json)
+    if (caso.valido) lerManifesto(bytes)
+    else assert.throws(() => lerManifesto(bytes), ManifestoInvalido)
+  })
+}
+
+test('recusa BOM UTF-8, mesmo com o resto válido', () => {
+  const bom = new Uint8Array([0xef, 0xbb, 0xbf, ...gerar(entrada)])
+  assert.throws(() => lerManifesto(bom), /BOM/)
+})
+
+test('limite de 4096 bytes: aceita exatamente 4096 e recusa 4097', () => {
+  const base = new TextDecoder().decode(gerar(entrada)).trimEnd()
+  const com = (n: number) => new TextEncoder().encode(base + ' '.repeat(n - new TextEncoder().encode(base).byteLength))
+  assert.equal(com(LIMITE_BYTES).byteLength, LIMITE_BYTES)
+  assert.deepEqual(lerManifesto(com(LIMITE_BYTES)), valido())
+  assert.throws(() => lerManifesto(com(LIMITE_BYTES + 1)), /maior que/)
+})
+
+test('IDs acima de Number.MAX_SAFE_INTEGER são recusados na geração', () => {
+  assert.throws(() => gerar({ ...entrada, runId: Number.MAX_SAFE_INTEGER + 1 }), ManifestoInvalido)
+  assert.throws(() => gerar({ ...entrada, ciRunId: Number.MAX_SAFE_INTEGER + 2 }), ManifestoInvalido)
+  assert.ok(gerar({ ...entrada, runId: Number.MAX_SAFE_INTEGER }).byteLength > 0)
+})
+
+test('a chave __proto__ não contamina nem passa como campo válido', () => {
+  const texto = new TextDecoder().decode(gerar(entrada)).replace('"version": 1', '"__proto__": {"x": 1}, "version": 1')
+  assert.throws(() => lerManifesto(new TextEncoder().encode(texto)), ManifestoInvalido)
+  assert.equal(({} as Record<string, unknown>).x, undefined)
 })
