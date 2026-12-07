@@ -5,6 +5,7 @@
 export const REPOSITORIO = 'lamarques/asfalto-turbo'
 export const APLICACAO = 'asfalto-turbo'
 export const LIMITE_BYTES = 4096
+export const PROFUNDIDADE_MAXIMA = 2
 
 export interface Evidencias {
   ci_run_id: number
@@ -88,6 +89,7 @@ const NUMERO_INVALIDO = Symbol('numero-invalido')
  */
 function lerJsonEstrito(texto: string): unknown {
   let i = 0
+  let profundidade = 0
   const falha = (motivo: string): never => {
     throw new ManifestoInvalido(`JSON inválido: ${motivo}`)
   }
@@ -124,6 +126,17 @@ function lerJsonEstrito(texto: string): unknown {
   const valor = (): unknown => {
     espaco()
     const c = texto[i]
+    if (c === '{' || c === '[') {
+      // O contrato só admite a raiz e o objeto evidence; recusar antes de recursão profunda (RangeError).
+      if (++profundidade > PROFUNDIDADE_MAXIMA) falha(`estrutura aninhada além de ${PROFUNDIDADE_MAXIMA} níveis`)
+    }
+    try {
+      return lerValor(c)
+    } finally {
+      if (c === '{' || c === '[') profundidade--
+    }
+  }
+  const lerValor = (c: string | undefined): unknown => {
     if (c === '{') {
       i++
       const objeto: Record<string, unknown> = Object.create(null)

@@ -1,5 +1,7 @@
 // CLI do manifesto de release. Lê as entradas de variáveis de ambiente, grava release-manifest.json numa pasta nova (que não pode existir antes)
 // e recusa qualquer entrada fora do contrato. Não acessa rede nem credenciais.
+// Requisito para o workflow que a usar (PR posterior): SAIDA nova em RUNNER_TEMP por run/tentativa; upload somente
+// após o sucesso desta CLI, nunca com `if: always()`, e com `if-no-files-found: error`.
 //   SAIDA=pasta COMMIT=... TAG=... DIGEST=... RUN_ID=... CI_RUN_ID=... SCAN_ARTIFACT_ID=... PROVENANCE_ARTIFACT_ID=... node release/gerar-manifesto.ts
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'

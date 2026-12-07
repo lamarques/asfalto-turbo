@@ -187,3 +187,22 @@ test('a chave __proto__ não contamina nem passa como campo válido', () => {
   assert.throws(() => lerManifesto(new TextEncoder().encode(texto)), ManifestoInvalido)
   assert.equal(({} as Record<string, unknown>).x, undefined)
 })
+
+test('recusa estruturas aninhadas além do contrato com ManifestoInvalido, sem RangeError', () => {
+  const profundo = (abre: string, fecha: string, n: number) => new TextEncoder().encode(abre.repeat(n) + fecha.repeat(n))
+  for (const bytes of [
+    profundo('[', ']', 2000),
+    profundo('{"a":', '}', 600),
+    profundo('[', '', 4096),
+    profundo('{"a":[', ']}', 400),
+  ]) {
+    assert.ok(bytes.byteLength <= LIMITE_BYTES)
+    assert.throws(() => lerManifesto(bytes), (e: unknown) => e instanceof ManifestoInvalido && /níveis|inválido/.test(e.message))
+  }
+  const comNivelExtra = new TextDecoder().decode(gerar(entrada)).replace('"ci_run_id": ' + entrada.ciRunId, '"ci_run_id": {"x": 1}')
+  assert.throws(() => lerManifesto(new TextEncoder().encode(comNivelExtra)), ManifestoInvalido)
+})
+
+test('o contrato válido usa exatamente dois níveis de objeto', () => {
+  assert.ok(lerManifesto(gerar(entrada)))
+})
