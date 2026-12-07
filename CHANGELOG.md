@@ -1,5 +1,9 @@
 # Changelog
 
+## Não publicado
+### Adicionado
+- Gerador e validador do manifesto de release (contrato v1 da Lamarques Cloud) em `server/release/`, com testes; ainda não é usado por nenhum workflow
+
 ## 0.11.2 - 2026-12-07
 ### Corrigido
 - `Escanear imagem publicada`: o inventário lia `/etc/os-release`, que é um link simbólico e o `docker cp` recusa; passou a ler `/usr/lib/os-release`
