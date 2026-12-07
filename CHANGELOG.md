@@ -1,5 +1,9 @@
 # Changelog
 
+## Não publicado
+### Adicionado
+- Workflow `Escanear imagem publicada`: puxa a imagem do GHCR pelo digest, sem reconstruí-la, e gera relatório Trivy (JSON), SBOM CycloneDX e inventário (sistema, Node.js e ws) como artefatos, com barreira em HIGH e CRITICAL; o `Publicar imagem` o chama ao terminar
+
 ## 0.11.0 - 2026-12-06
 ### Adicionado
 - ADR 0002 com a decisão de hospedagem na Lamarques Cloud e o diagrama da aplicação

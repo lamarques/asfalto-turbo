@@ -91,4 +91,6 @@ O workflow `Publicar imagem` (`.github/workflows/publicar.yml`) roda só por dis
 3. publica em `ghcr.io/lamarques/asfalto-turbo` com as tags `sha-<commit>` e, se informada, a versão; o digest aparece no resumo da execução e é ele que vai no pedido de deploy;
 4. confere que o pacote continua **privado** (leitura anônima do manifesto deve falhar). Se falhar, o workflow acusa o erro: mude a visibilidade do pacote para privado antes de qualquer deploy.
 
+5. escaneia de novo a imagem **já publicada**, puxando-a pelo digest do registro (workflow `Escanear imagem publicada`, `.github/workflows/escanear-digest.yml`, só com `packages: read`): gera o relatório Trivy JSON, o SBOM CycloneDX e um inventário (sistema operacional, versões do Node.js e do `ws`) como artefatos `relatorios-imagem-publicada`, e falha com qualquer HIGH ou CRITICAL. Também pode ser disparado à mão, informando o digest, para uma imagem já publicada; nesse caso nada é reconstruído nem republicado.
+
 Só o job de publicação tem `packages: write`, e nenhum segredo além do `GITHUB_TOKEN` da própria execução é usado.

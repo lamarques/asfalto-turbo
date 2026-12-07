@@ -96,6 +96,8 @@ jobs:
     permissions:
       contents: read
       packages: write
+    outputs:
+      digest: ${{ steps.publicar.outputs.digest }}
     steps:
       - uses: actions/download-artifact@v8
         with:
@@ -111,6 +113,7 @@ jobs:
         run: echo "$TOKEN" | docker login ghcr.io -u "$USUARIO" --password-stdin
 
       - name: Publicar e registrar o digest
+        id: publicar
         env:
           VERSAO: ${{ inputs.versao }}
           COMMIT: ${{ github.sha }}
@@ -127,6 +130,7 @@ jobs:
           done
           digest=$(docker inspect --format '{{index .RepoDigests 0}}' "$IMAGEM:sha-${COMMIT::7}")
           echo "DIGEST=${digest#*@}" >> "$GITHUB_ENV"
+          echo "digest=${digest#*@}" >> "$GITHUB_OUTPUT"
           {
             echo "### Imagem publicada"
             echo
@@ -153,3 +157,14 @@ jobs:
             echo "::error::O pacote está PÚBLICO. Mude a visibilidade para privado em github.com/users/lamarques/packages/container/asfalto-turbo/settings antes de qualquer deploy."
             exit 1
           fi
+
+  # Evidência exigida pela plataforma: relatórios da imagem publicada, puxada pelo digest (sem reconstruir).
+  escanear:
+    name: Escanear a imagem publicada
+    needs: publicar
+    permissions:
+      contents: read
+      packages: read
+    uses: ./.github/workflows/escanear-digest.yml
+    with:
+      digest: ${{ needs.publicar.outputs.digest }}
