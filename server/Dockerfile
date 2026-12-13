@@ -1,7 +1,7 @@
 # O contexto do build é a raiz do repositório, para incluir o jogo e a simulação.
 
 # 1) Compila o jogo; a página é entregue pelo próprio servidor, na mesma origem do WebSocket.
-FROM node:25-alpine@sha256:bdf2cca6fe3dabd014ea60163eca3f0f7015fbd5c7ee1b0e9ccb4ced6eb02ef4 AS jogo
+FROM node:26-alpine@sha256:86e5f875d14818ce8131f24a3e8936c20694140045b8f03b645e60534852424e AS jogo
 WORKDIR /app
 COPY package.json package-lock.json tsconfig.json index.html vite.config.js ./
 RUN npm ci
@@ -9,7 +9,7 @@ COPY src ./src
 RUN VITE_SERVER_URL=mesma-origem npx vite build
 
 # 2) Monta a árvore que o servidor espera: /app/server, /app/src/game e /app/dist.
-FROM node:25-alpine@sha256:bdf2cca6fe3dabd014ea60163eca3f0f7015fbd5c7ee1b0e9ccb4ced6eb02ef4 AS servidor
+FROM node:26-alpine@sha256:86e5f875d14818ce8131f24a3e8936c20694140045b8f03b645e60534852424e AS servidor
 WORKDIR /app/server
 RUN echo '{"type":"module"}' > ../package.json
 COPY server/package.json server/package-lock.json ./
